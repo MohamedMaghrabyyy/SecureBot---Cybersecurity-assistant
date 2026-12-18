@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. **No code exists yet.**
+
+Two local planning documents drive everything (both in `docs/`, which is git-ignored and must never be committed):
+
+- `docs/design.md` — what and why: scope, architecture, schema (§5), config (§10), metrics and ablation protocol (§9), milestones (§12).
+- `docs/build-spec.md` — exactly how: rules, pinned dependencies, `types.py` dataclasses and module signatures (§3), the slug code (§4), prompt drafts (§5), eval runner (§6), acceptance tests per milestone (§7).
+
+Where they disagree, the design wins; raise the conflict instead of resolving it silently. Read the relevant sections of both before writing a module. Update this file once real commands exist.
+
+## Rules from build-spec.md
+
+- Build one milestone at a time (M0 → M7); don't start the next until its acceptance tests (build-spec.md §7) pass. After each milestone, summarize files added, tests passing and any deviation.
+- Unit tests ship in the same change as the module. Unit tests never call an LLM (use fakes).
+- Every tunable value (k1, b, k, top-n, budgets, model names, thresholds) comes from `config.yaml`, never hard-coded.
+- Prompts live in `prompts/<name>_v<N>.txt`; change a prompt by adding a new version file.
+- Every pipeline step logs through `securebot/tracing.py` (`span(...)`, `score(...)`; no-ops when LangFuse keys are unset).
+- **Never:** edit `data/test.jsonl` / `data/dev.jsonl` (report bad rows instead); add LangChain, LlamaIndex or any RAG framework; use a BM25 library outside `tests/` (`rank_bm25` is a test oracle only); change the corpus commit, section-ID format or slug rule; tune anything on the test set.
+- **Ask before:** adding a dependency not listed in build-spec.md §2, changing a DB table, changing a metric definition, or skipping an acceptance test.
+
+## Environment and commands (planned, not yet implemented)
+
+Python 3.12 managed with `uv` (`uv.lock` pinned at M0). Postgres 16 + pgvector via `docker compose up -d` (`pgvector/pgvector:pg16`; `sql/001_schema.sql` runs on first start). Secrets go in `.env` (git-ignored; `.env.example` committed): `OPENAI_API_KEY`, `DATABASE_URL`, `LANGFUSE_*`, optional `HF_HOME`. `securebot ingest` clones the corpus into `corpus/` (git-ignored).
+
+```
+securebot ingest                                         # clone + parse -> sheets, sections
+securebot index --strategy all                           # chunk + embed (only missing embeddings)
+securebot eval upload --set test                         # create LangFuse dataset once (refuses overwrite)
+securebot eval --set test --config configs/best.yaml     # one ablation run -> results/<run_name>.json + LangFuse
+uvicorn securebot.api.app:app                            # API + static HTML page
+uv run pytest tests/test_bm25_vs_rank_bm25.py            # single test file
+```
+
+## Architecture (big picture)
+
+Offline: pinned clone of `OWASP/CheatSheetSeries` (commit `ad0e0e691f66a6cfb85f6146ce51174e770ceefc`, 144 sheets) → parser builds a section tree with char offsets into the cleaned text and stable `section_id = <sheet_id>#<anchor>` → one of four chunkers (`fixed`, `overlap`, `structure`, `hierarchical`) → Postgres (`sheets`, `sections`, `chunks`, `chunk_embeddings`, `eval_runs`).
+
+Online `/ask`: query transform (`none|rewrite|expand|hyde`) → BM25 + dense top 50 per query string → RRF (k=60) top 30 → cross-encoder rerank on the **original** question → optional per-sheet cap → hierarchical parent expansion (D only) → fill 2,000-token context numbered `[1]..[n]` → LLM → citation and code post-checks.
+
+Modules communicate only through the frozen dataclasses and functions in build-spec.md §3. Every stage is a config switch, so each ablation row is one file in `configs/`.
+
+## Invariants that are easy to break
+
+- **Slug rule:** `ingest/slugs.py` must reproduce build-spec.md §4 byte for byte (repeats get `_1`, `_2`; headings are `#`–`####` outside code fences; the H1 is a section too). The test set's `seed_sections` depend on it; M0 expects exactly 3,349 sections.
+- **Chunkers C and D:** never split a code block; keep the sentence introducing a code block with it; tables ≤ 800 tokens stay whole, longer ones split by rows with the header repeated; children ≤ 150 tokens, parents ≤ 1,200.
+- Contextual prefix is its own column and applies to all four strategies.
+- Metrics are computed on **section-level** ranked lists (a chunk maps to every section holding ≥ 30% of its chars; dedupe by first occurrence). MAP uses pooled relevance across all runs, so earlier runs get re-scored at the end of each stage.
+- Embeddings are normalized; queries get the bge instruction prefix, chunks and HyDE passages don't. Exact pgvector search, no ANN index.
+- The model cites numbers only; code maps `[n]` to chunk/section/URL. Drop out-of-range markers (`bad_citation`); remove code not found verbatim (whitespace-normalized) in a cited chunk (`code_violation`).
+- Exact refusal string: `The OWASP Cheat Sheets don't cover this question.` Two gates: rerank score below τ (no LLM call) or the model returning that string. τ, the cap and prompts are tuned on the dev set only.
+- HyDE passages feed dense only; BM25 keeps the original question; HyDE text never reaches the user or the answer context.
+- LLM calls use temperature 0 and are cached (transforms by mode + prompt version + model + question; relevance labels by question ID + chunk text hash).
+- Datasets are frozen: changes mean new files (`test_v2.jsonl`) and new LangFuse dataset names.
+- Out of scope: agents/tool calling, CVE lookups, code scanning, advice beyond the cheat sheets, auth/multi-tenancy, WSTG/ASVS.

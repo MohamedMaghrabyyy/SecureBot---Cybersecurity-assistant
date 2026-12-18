@@ -1,0 +1,14 @@
+# Private planning docs (kept local only)
+docs/
+
+# Secrets
+.env
+
+# Cloned OWASP corpus (re-created by `securebot ingest`)
+corpus/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
