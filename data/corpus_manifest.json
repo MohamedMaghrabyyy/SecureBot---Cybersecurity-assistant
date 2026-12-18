@@ -1,0 +1,7 @@
+{
+  "repo": "OWASP/CheatSheetSeries",
+  "commit": "ad0e0e691f66a6cfb85f6146ce51174e770ceefc",
+  "sheet_count": 144,
+  "word_count": 352665,
+  "word_count_method": "non-whitespace byte runs over cheatsheets/*.md (close to wc -w)"
+}

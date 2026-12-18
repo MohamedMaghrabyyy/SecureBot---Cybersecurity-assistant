@@ -1,0 +1,22 @@
+corpus:
+  repo: OWASP/CheatSheetSeries
+  commit: ad0e0e691f66a6cfb85f6146ce51174e770ceefc
+chunking: structure        # fixed | overlap | structure | hierarchical
+contextual_prefix: false
+retriever: hybrid          # bm25 | dense | hybrid
+bm25: {k1: 1.2, b: 0.75}
+candidates_per_list: 50
+rrf_k: 60
+rerank:
+  enabled: true
+  model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  top_n: 30
+per_sheet_cap: null        # or 2
+auto_framework_filter: false
+query_transform: none      # none | rewrite | expand | hyde
+context_token_budget: 2000
+refusal_threshold: null    # tuned on dev
+models:
+  generator: gpt-6-luna
+  embedding: BAAI/bge-base-en-v1.5   # local, 768 dims
+  judge: gpt-6-luna   # same model as the generator
