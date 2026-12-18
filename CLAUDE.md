@@ -25,7 +25,7 @@ Where they disagree, the design wins; raise the conflict instead of resolving it
 
 ## Environment and commands (planned, not yet implemented)
 
-Python 3.12 managed with `uv` (`uv.lock` pinned at M0). Postgres 16 + pgvector via `docker compose up -d` (`pgvector/pgvector:pg16`; `sql/001_schema.sql` runs on first start). Secrets go in `.env` (git-ignored; `.env.example` committed): `OPENAI_API_KEY`, `DATABASE_URL`, `LANGFUSE_*`, optional `HF_HOME`. `securebot ingest` clones the corpus into `corpus/` (git-ignored).
+Python 3.12 managed with `uv` (`uv.lock` pinned at M0). Postgres 16 + pgvector via `docker compose up -d` (`pgvector/pgvector:pg16`; `sql/001_schema.sql` runs on first start). Secrets go in `.env` (git-ignored; `.env.example` committed): `OPENAI_API_KEY`, `DATABASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `HF_HOME`. `securebot ingest` clones the corpus into `corpus/` (git-ignored).
 
 ```
 securebot ingest                                         # clone + parse -> sheets, sections
@@ -54,6 +54,6 @@ Modules communicate only through the frozen dataclasses and functions in build-s
 - The model cites numbers only; code maps `[n]` to chunk/section/URL. Drop out-of-range markers (`bad_citation`); remove code not found verbatim (whitespace-normalized) in a cited chunk (`code_violation`).
 - Exact refusal string: `The OWASP Cheat Sheets don't cover this question.` Two gates: rerank score below τ (no LLM call) or the model returning that string. τ, the cap and prompts are tuned on the dev set only.
 - HyDE passages feed dense only; BM25 keeps the original question; HyDE text never reaches the user or the answer context.
-- LLM calls use temperature 0 and are cached (transforms by mode + prompt version + model + question; relevance labels by question ID + chunk text hash).
+- LLM calls use `gpt-6-luna` at its default temperature (it rejects `temperature=0`; decided 2026-12-18 to keep Luna rather than force 0). Repeatability comes from the cache: every call is cached (transforms by mode + prompt version + model + question; relevance labels by question ID + chunk text hash). Don't send a `temperature` parameter.
 - Datasets are frozen: changes mean new files (`test_v2.jsonl`) and new LangFuse dataset names.
 - Out of scope: agents/tool calling, CVE lookups, code scanning, advice beyond the cheat sheets, auth/multi-tenancy, WSTG/ASVS.
