@@ -25,7 +25,9 @@ Where they disagree, the design wins; raise the conflict instead of resolving it
 - **Never:** edit `data/test.jsonl` / `data/dev.jsonl` (report bad rows instead); add LangChain, LlamaIndex or any RAG framework; use a BM25 library outside `tests/` (`rank_bm25` is a test oracle only); change the corpus commit, section-ID format or slug rule; tune anything on the test set.
 - **Ask before:** adding a dependency not listed in build-spec.md §2, changing a DB table, changing a metric definition, or skipping an acceptance test.
 
-## Environment and commands (planned, not yet implemented)
+## Environment and commands
+
+Working now: `docker compose up -d`, `securebot ingest` (installed into `.venv` by `uv sync` via `[project.scripts]`), `uv run pytest`. The rest below is planned.
 
 Python 3.12 managed with `uv` (`uv.lock` pinned at M0). Postgres 16 + pgvector via `docker compose up -d` (`pgvector/pgvector:pg16`; `sql/001_schema.sql` runs on first start). Secrets go in `.env` (git-ignored; `.env.example` committed): `OPENAI_API_KEY`, `DATABASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `HF_HOME`. `securebot ingest` clones the corpus into `corpus/` (git-ignored).
 
