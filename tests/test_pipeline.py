@@ -1,4 +1,4 @@
-"""Retrieval pipeline as built in M2 (BM25 only)."""
+"""Retrieval pipeline: BM25 (M2) and dense (M3, with a fake dense searcher)."""
 
 import pytest
 
@@ -45,9 +45,39 @@ def test_auto_filter_applies_inside_retrieve():
 
 @pytest.mark.parametrize("over,msg", [
     ({"retriever": "hybrid"}, "M3"),
+    ({"retriever": "dense", "rerank": {"enabled": True}}, "M4"),
     ({"rerank": {"enabled": True}}, "M4"),
     ({"query_transform": "hyde"}, "M5"),
 ])
 def test_unbuilt_stages_raise_instead_of_running_something_else(over, msg):
     with pytest.raises(NotImplementedError, match=msg):
         Retriever(cfg(**over), CHUNKS)
+
+
+class FakeDense:
+    """Ranks chunks by how many question words they share; records the filters it got."""
+    def __init__(self, chunks):
+        self.chunks, self.filters = chunks, []
+
+    def search(self, question, k, filters=None):
+        from securebot.retrieve.filters import chunk_mask
+        self.filters.append(filters)
+        mask = chunk_mask(self.chunks, filters)
+        words = set(question.lower().split())
+        scored = [(c, len(words & set(c.text.split())) / 10) for i, c in enumerate(self.chunks)
+                  if mask is None or mask[i]]
+        return sorted(scored, key=lambda x: -x[1])[:k]
+
+
+def test_dense_ranks_are_recorded_and_the_auto_filter_is_passed():
+    dense = FakeDense(CHUNKS)
+    cands = Retriever(cfg(retriever="dense"), CHUNKS, dense=dense).retrieve("csrf token in Django")
+    assert [c.scores["dense_rank"] for c in cands] == list(range(1, len(cands) + 1))
+    assert "bm25" not in cands[0].scores and "dense" in cands[0].scores
+    assert {c.chunk.chunk_id for c in cands} == {"g", "dj"}       # Laravel filtered out
+    assert "Django_Security_Cheat_Sheet" in dense.filters[0]["allowed_framework_sheets"]
+
+
+def test_dense_without_a_searcher_is_refused():
+    with pytest.raises(ValueError, match="dense searcher"):
+        Retriever(cfg(retriever="dense"), CHUNKS)
