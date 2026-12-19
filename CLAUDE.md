@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. **No code exists yet.**
+SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) is in progress: config, corpus checkout and parser exist.
 
 Two local planning documents drive everything (both in `docs/`, which is git-ignored and must never be committed):
 
@@ -12,6 +12,8 @@ Two local planning documents drive everything (both in `docs/`, which is git-ign
 - `docs/build-spec.md` — exactly how: rules, pinned dependencies, `types.py` dataclasses and module signatures (§3), the slug code (§4), prompt drafts (§5), eval runner (§6), acceptance tests per milestone (§7).
 
 Where they disagree, the design wins; raise the conflict instead of resolving it silently. Read the relevant sections of both before writing a module. Update this file once real commands exist.
+
+**The docs are drafts, not ground truth.** They were written before any code and can contain mistakes (wrong counts, contradictions, outdated library or model details). Check their claims against reality (the corpus, the test data, the installed libraries, a real API call) as you go. When reality disagrees: stop, show the evidence, recommend a fix, and once the user decides, update the docs (and this file) so they stay correct. Never bend the code to match a doc number you have shown to be wrong.
 
 ## Rules from build-spec.md
 
@@ -46,7 +48,7 @@ Modules communicate only through the frozen dataclasses and functions in build-s
 
 ## Invariants that are easy to break
 
-- **Slug rule:** `ingest/slugs.py` must reproduce build-spec.md §4 byte for byte (repeats get `_1`, `_2`; headings are `#`–`####` outside code fences; the H1 is a section too). The test set's `seed_sections` depend on it; M0 expects exactly 3,349 sections.
+- **Slug rule:** `ingest/slugs.py` must reproduce build-spec.md §4 byte for byte (repeats get `_1`, `_2`; headings are `#`–`####` outside CommonMark code blocks, so inline ` ```x``` ` on one line is not a fence; the H1 is a section too and owns any text before the first `##`). The test set's `seed_sections` depend on it; M0 expects exactly 3,355 sections (the docs first said 3,349, from a naive fence reader).
 - **Chunkers C and D:** never split a code block; keep the sentence introducing a code block with it; tables ≤ 800 tokens stay whole, longer ones split by rows with the header repeated; children ≤ 150 tokens, parents ≤ 1,200.
 - Contextual prefix is its own column and applies to all four strategies.
 - Metrics are computed on **section-level** ranked lists (a chunk maps to every section holding ≥ 30% of its chars; dedupe by first occurrence). MAP uses pooled relevance across all runs, so earlier runs get re-scored at the end of each stage.

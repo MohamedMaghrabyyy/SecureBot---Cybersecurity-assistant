@@ -1,0 +1,22 @@
+# Language- and framework-specific sheets (design.md §3, is_framework).
+# Hand-made list; platforms and protocols (Docker, Kubernetes, GraphQL, gRPC, ...) are not included.
+framework_sheets:
+  - Bean_Validation_Cheat_Sheet
+  - C-Based_Toolchain_Hardening_Cheat_Sheet
+  - Django_REST_Framework_Cheat_Sheet
+  - Django_Security_Cheat_Sheet
+  - DotNet_Security_Cheat_Sheet
+  - FastAPI_Security_Cheat_Sheet
+  - Injection_Prevention_in_Java_Cheat_Sheet
+  - JAAS_Cheat_Sheet
+  - Java_Security_Cheat_Sheet
+  - JavaScript_and_TypeScript_Security_Cheat_Sheet
+  - Laravel_Cheat_Sheet
+  - Nextjs_Security_Cheat_Sheet
+  - NodeJS_Docker_Cheat_Sheet
+  - Nodejs_Security_Cheat_Sheet
+  - NPM_Security_Cheat_Sheet
+  - PHP_Configuration_Cheat_Sheet
+  - React_Security_Cheat_Sheet
+  - Ruby_on_Rails_Cheat_Sheet
+  - Symfony_Cheat_Sheet
