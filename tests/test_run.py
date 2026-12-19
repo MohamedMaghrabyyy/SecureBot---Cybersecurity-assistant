@@ -52,6 +52,9 @@ class DictStore:
     def relevant_hashes(self, qid, pv, model):
         return {h for (q, h, p, m), rel in self.d.items() if (q, p, m) == (qid, pv, model) and rel}
 
+    def labels(self, qid, pv, model):
+        return {h: rel for (q, h, p, m), rel in self.d.items() if (q, p, m) == (qid, pv, model)}
+
 
 class FixedRetriever:
     parents: dict = {}
@@ -101,9 +104,8 @@ def test_scores_match_hand_computed_values(setup):
     assert s["recall@budget"] == pytest.approx(1 / 2)
     assert s["rr"] == pytest.approx(1.0)                       # ranked: a, b, c
     assert s["ap@10"] == pytest.approx((1 / 1 + 2 / 3) / 2)
-    # c2 carries 10 chars of S#c below the 30% share -> hidden; counting it gives 2/2
-    assert s["hidden_sections"] == ["S#c"]
-    assert s["recall_with_hidden"] == pytest.approx(1.0)
+    # c2 touches 10 chars of S#c but is not relevant, so it credits nothing
+    assert s["credited_sections"] == ["S#a"] and s["below_share_sections"] == []
     m = result["metrics"]
     assert (m["recall@budget"], m["mrr"], m["n_answerable"], m["n_questions"]) == (0.5, 1.0, 1, 2)
     assert m["by_type"]["direct"]["n"] == 1 and "unanswerable" not in m["by_type"]
@@ -182,3 +184,44 @@ def test_save_eval_run_writes_one_row():
         conn.execute("DELETE FROM eval_runs WHERE dataset = '__test__'")
         conn.commit()
         conn.close()
+
+
+# A fixed window over a sheet whose text matches the offsets: W spans S#a [0,100) by 70
+# chars and S#b [100,200) by 30. Only S#a's slice is relevant (it starts with REL), so S#b is
+# a rider: judged, not pooled, not credited.
+TEXT_A = "REL argon2id hashing " + "a" * 79          # 100 chars
+TEXT_B = "unrelated neighbour " + "b" * 80          # 100 chars
+W = Chunk(chunk_id="w1", strategy="fixed", sheet_id="S", section_ids=["S#a"], start_char=30,
+          end_char=130, token_count=1, has_code=False, prefix="",
+          text=(TEXT_A + TEXT_B)[30:130], parent_chunk_id=None)
+W = Chunk(**{**W.__dict__, "text": "REL " + W.text[4:]})  # the window itself reads relevant
+SLICE_A = W.text[:70]
+
+
+def test_window_slices_keep_riders_out_of_the_pool(tmp_path):
+    client, store = FakeClient(), DictStore()
+    judge = RelevanceJudge(client, store, cfg(0))
+    index = R.ChunkIndex.from_chunks([W])
+    result = R.run_experiment("dev", cfg(10_000), ROWS[:1], FixedRetriever([W]), judge, store,
+                              index, SPANS, results_dir=tmp_path)
+    assert len(client.calls) == 3                 # the window, then its two slices
+    s = result["per_question"][0]["scores"]
+    assert SLICE_A.startswith("REL")
+    assert s["pool_size"] == 1 and s["credited_sections"] == ["S#a"]
+    assert s["recall@budget"] == 1.0
+
+
+def test_label_run_backfills_slices_before_a_rescore(tmp_path):
+    client, store = FakeClient(), DictStore()
+    judge = RelevanceJudge(client, store, cfg(0))
+    index = R.ChunkIndex.from_chunks([W])
+    R.run_experiment("dev", cfg(10_000), ROWS[:1], FixedRetriever([W]), judge, store, index,
+                     SPANS, results_dir=tmp_path)
+    path = tmp_path / "dev" / "s1-toy.json"
+    for key in [k for k in store.d if k[1] != R.chunk_hash(W.text)]:
+        del store.d[key]                          # as if the run predates slice labels
+    from securebot.eval.slices import MissingLabelError
+    with pytest.raises(MissingLabelError):
+        R.rescore(path, judge, store, index, SPANS)
+    R.label_run(path, judge, ROWS, index, SPANS, workers=2)
+    assert R.rescore(path, judge, store, index, SPANS)["per_question"][0]["scores"]["pool_size"] == 1

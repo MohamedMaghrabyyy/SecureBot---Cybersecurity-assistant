@@ -157,23 +157,38 @@ def eval_run(
     m = result["metrics"]
     typer.echo(f"recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
                f"MAP@10 {m['map@10']:.3f} | context tokens {m['context_tokens_mean']:.0f} | "
-               f"hidden sections {m['hidden_sections_total']}")
+               f"credited below the 30% share {m['below_share_total']}")
 
 
 @eval_app.command("rescore")
 def eval_rescore(
     results: list[Path] = typer.Argument(..., help="results/<set>/*.json files to re-score"),
     config: Path = typer.Option(Path("config.yaml"), help="Config naming the judge model and prompt"),
+    label: bool = typer.Option(False, help="First judge any labels the runs lack (calls the LLM)"),
 ) -> None:
-    """Re-score saved runs against the current pool (end of a stage). No search, no LLM call."""
-    from securebot.eval.run import rescore
+    """Re-score saved runs against the current pool (end of a stage). No search; no LLM call
+    unless --label, which first judges missing labels (e.g. section slices) for every file."""
+    import json
+
+    from securebot.eval.run import label_run, rescore
+    from securebot.eval.slices import MissingLabelError
+    from securebot.eval.validate_testset import load_rows
     from securebot.index import db
 
     cfg = load_config(config)
     with db.connect() as conn:
         judge, store, index, spans = _eval_parts(cfg, conn)
+        if label:  # all files first: the pool of each run reads every run's labels
+            for path in results:
+                dataset = json.loads(Path(path).read_text(encoding="utf-8"))["dataset"]
+                label_run(path, judge, load_rows(dataset), index, spans, cfg["eval"]["judge_workers"])
+                typer.echo(f"{path}: labels complete")
         for path in results:
-            m = rescore(path, judge, store, index, spans, conn=conn)["metrics"]
+            try:
+                m = rescore(path, judge, store, index, spans, conn=conn)["metrics"]
+            except MissingLabelError as e:
+                typer.echo(f"{path}: {e}; run again with --label", err=True)
+                raise typer.Exit(code=1)
             typer.echo(f"{path}: recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
                        f"MAP@10 {m['map@10']:.3f}")
 

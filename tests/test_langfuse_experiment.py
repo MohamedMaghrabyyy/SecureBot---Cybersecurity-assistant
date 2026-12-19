@@ -42,8 +42,8 @@ class FakeClient:
 
 
 def _scores(r):
-    return {"recall@budget": r, "rr": 1.0, "ap@10": 0.5, "recall_with_hidden": r,
-            "hidden_sections": [], "pool_size": 3}
+    return {"recall@budget": r, "rr": 1.0, "ap@10": 0.5, "credited_sections": ["S#0"],
+            "below_share_sections": [], "pool_size": 3}
 
 
 def _result(tmp_path, **extra):
@@ -57,7 +57,7 @@ def _result(tmp_path, **extra):
               "config": {"chunking": "fixed", "retriever": "bm25", "bm25": {"tokenizer": "plain"}},
               "per_question": [rec("d001", True, scores=_scores(0.5)), rec("d013", False)],
               "metrics": {"recall@budget": 0.5, "mrr": 1.0, "map@10": 0.5,
-                          "recall_with_hidden": 0.5, "context_tokens_mean": 4100.0}, **extra}
+                          "context_tokens_mean": 4100.0}, **extra}
     path = tmp_path / "s1-fixed-bm25.json"
     path.write_text(json.dumps(result), encoding="utf-8")
     return path
@@ -75,7 +75,7 @@ def test_publish_replays_saved_scores(tmp_path):
     assert all(isinstance(v, str) for v in call["metadata"].values())
     by_id = {i["id"]: i for i in call["items"]}
     assert by_id["securebot-dev-v2-d001"]["scores"] == {"recall@budget": 0.5, "rr": 1.0,
-                                                        "ap@10": 0.5, "recall_with_hidden": 0.5}
+                                                        "ap@10": 0.5}
     assert by_id["securebot-dev-v2-d013"]["scores"] == {}  # unanswerable: no retrieval scores
     out = by_id["securebot-dev-v2-d001"]["output"]
     assert len(out["ranked_sections_top10"]) == 10 and out["original_trace_id"] == "t-d001"

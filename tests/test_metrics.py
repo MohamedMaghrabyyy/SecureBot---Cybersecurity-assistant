@@ -1,11 +1,10 @@
 """Ranking metrics against values worked out by hand (build-spec §7, M2: 3 toy rankings each
-for RR, AP@10 and recall@budget; hidden relevant sections at a 25% and a 0% share)."""
+for RR, AP@10 and recall@budget). Section slices are tested in test_slices.py."""
 
 import pytest
 
 from securebot.eval.ranking_metrics import (
     average_precision_at_k,
-    hidden_relevant_sections,
     mean,
     rank_sections,
     recall_at_budget,
@@ -105,46 +104,3 @@ def test_recall_at_budget_reads_the_filled_context_end_to_end():
     rel = {"S#a", "S#b"}
     assert reciprocal_rank(rank_sections(parts), rel) == 1.0
     assert recall_at_budget(rank_sections(ctx), rel) == pytest.approx(0.5)
-
-
-# ---- hidden relevant sections ----------------------------------------------------------
-
-SPANS = {"S": [("S#length", 0, 700), ("S#argon2id", 700, 1000), ("S#other", 1000, 2000)]}
-
-
-def span_chunk(cid, start, end, *sections, sheet="S"):
-    return Chunk(chunk_id=cid, strategy="fixed", sheet_id=sheet, section_ids=list(sections),
-                 start_char=start, end_char=end, token_count=1, has_code=False, prefix="",
-                 text="x", parent_chunk_id=None)
-
-
-def test_hidden_finds_a_relevant_section_at_a_25_percent_share():
-    # chunk 400..800: 300 chars of length (75%) + 100 chars of argon2id (25%) -> counts only length
-    c = span_chunk("c1", 400, 800, "S#length")
-    assert hidden_relevant_sections([c], {"S#argon2id"}, SPANS) == {"S#argon2id"}
-
-
-def test_hidden_ignores_a_section_at_zero_share():
-    c = span_chunk("c1", 0, 700, "S#length")             # ends exactly where argon2id starts
-    assert hidden_relevant_sections([c], {"S#argon2id"}, SPANS) == set()
-
-
-def test_hidden_ignores_sections_that_are_counted_or_not_relevant():
-    c1 = span_chunk("c1", 400, 800, "S#length")
-    c2 = span_chunk("c2", 700, 1000, "S#argon2id")       # another chunk counts argon2id
-    assert hidden_relevant_sections([c1, c2], {"S#argon2id"}, SPANS) == set()
-    assert hidden_relevant_sections([c1], {"S#other"}, SPANS) == set()  # not overlapped
-    assert hidden_relevant_sections([c1], set(), SPANS) == set()
-
-
-def test_hidden_only_looks_at_the_chunk_s_own_sheet():
-    c = span_chunk("c1", 400, 800, "T#a", sheet="T")      # same offsets, different sheet
-    assert hidden_relevant_sections([c], {"S#argon2id"}, SPANS) == set()
-
-
-def test_counting_hidden_sections_shows_how_much_recall_would_rise():
-    c = span_chunk("c1", 400, 800, "S#length")
-    rel = {"S#argon2id", "S#other"}
-    hidden = hidden_relevant_sections([c], rel, SPANS)
-    assert recall_at_budget(c.section_ids, rel) == 0.0
-    assert recall_at_budget(set(c.section_ids) | hidden, rel) == pytest.approx(0.5)

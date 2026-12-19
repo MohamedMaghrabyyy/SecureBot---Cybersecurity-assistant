@@ -1,4 +1,5 @@
-"""Relevance judge: one LLM verdict per (question, chunk), cached forever (design.md §9.2).
+"""Relevance judge: one LLM verdict per (question, chunk or section slice), cached forever
+(design.md §9.2).
 
 The judge sees the question, the reference answer (a hint, not a template) and one chunk,
 and replies RELEVANT or NOT_RELEVANT. Labels are stored in `relevance_labels`, keyed by
@@ -46,6 +47,8 @@ class LabelStore(Protocol):
 
     def relevant_hashes(self, question_id: str, prompt_version: str, model: str) -> set[str]: ...
 
+    def labels(self, question_id: str, prompt_version: str, model: str) -> dict[str, bool]: ...
+
 
 class PgLabelStore:
     """`relevance_labels` in Postgres. Each new label is committed at once: it cost an API
@@ -80,6 +83,15 @@ class PgLabelStore:
             (question_id, prompt_version, model),
         ).fetchall()
         return {r[0] for r in rows}
+
+    def labels(self, question_id, prompt_version, model):
+        """Every label for this question (chunks and section slices): text hash -> relevant."""
+        rows = self.conn.execute(
+            "SELECT chunk_hash, relevant FROM relevance_labels WHERE question_id = %s"
+            " AND prompt_version = %s AND model = %s",
+            (question_id, prompt_version, model),
+        ).fetchall()
+        return dict(rows)
 
 
 class RelevanceJudge:
