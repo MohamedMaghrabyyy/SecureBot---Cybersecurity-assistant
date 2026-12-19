@@ -11,8 +11,8 @@ __all__ = ["connect", "parent_ids", "upsert_sheets", "upsert_sections", "upsert_
            "load_chunks", "load_section_spans"]
 
 
-def connect() -> psycopg.Connection:
-    return psycopg.connect(database_url())
+def connect(autocommit: bool = False) -> psycopg.Connection:
+    return psycopg.connect(database_url(), autocommit=autocommit)
 
 
 def upsert_sheets(conn: psycopg.Connection, sheets: list[ParsedSheet], commit: str,

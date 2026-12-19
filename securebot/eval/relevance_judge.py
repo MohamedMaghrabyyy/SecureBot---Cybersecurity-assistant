@@ -44,6 +44,8 @@ class LabelStore(Protocol):
     def put(self, question_id: str, chunk_hash: str, prompt_version: str, model: str,
             relevant: bool) -> None: ...
 
+    def relevant_hashes(self, question_id: str, prompt_version: str, model: str) -> set[str]: ...
+
 
 class PgLabelStore:
     """`relevance_labels` in Postgres. Each new label is committed at once: it cost an API
@@ -69,6 +71,15 @@ class PgLabelStore:
             (question_id, chunk_hash, prompt_version, model, relevant),
         )
         self.conn.commit()
+
+    def relevant_hashes(self, question_id, prompt_version, model):
+        """Every chunk text judged relevant for this question, by any run: the pool."""
+        rows = self.conn.execute(
+            "SELECT chunk_hash FROM relevance_labels WHERE question_id = %s AND prompt_version = %s"
+            " AND model = %s AND relevant",
+            (question_id, prompt_version, model),
+        ).fetchall()
+        return {r[0] for r in rows}
 
 
 class RelevanceJudge:

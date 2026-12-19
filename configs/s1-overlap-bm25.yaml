@@ -1,0 +1,5 @@
+# Step 1: BM25 x chunking (reported only). Uses the step-0 tokenizer set in config.yaml.
+run: {step: 1, mode: retrieval}
+chunking: overlap
+retriever: bm25
+rerank: {enabled: false}

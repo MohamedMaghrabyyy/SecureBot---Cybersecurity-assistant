@@ -29,3 +29,5 @@ models:
   judge: gpt-6-luna   # same model as the generator
 prompts:                   # prompt file versions in prompts/ (a change = a new file, never an edit)
   relevance_judge: relevance_judge_v1
+eval:
+  judge_workers: 8         # relevance-judge calls sent at once (each takes ~4-7 s)

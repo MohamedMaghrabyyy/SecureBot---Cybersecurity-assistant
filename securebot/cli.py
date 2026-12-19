@@ -96,6 +96,73 @@ def eval_upload(
     typer.echo(f"uploaded {len(rows)} items to LangFuse dataset {name!r}")
 
 
+def _eval_parts(cfg: dict, conn):
+    """The judge, its label store and the chunk/section lookups a run or rescore needs."""
+    from openai import OpenAI
+
+    from securebot.eval.relevance_judge import PgLabelStore, RelevanceJudge
+    from securebot.eval.run import ChunkIndex
+    from securebot.index import db
+    from securebot.settings import load_env
+
+    load_env()
+    store = PgLabelStore(db.connect(autocommit=True))  # labels commit at once, from threads
+    judge = RelevanceJudge(OpenAI(), store, cfg)
+    return judge, store, ChunkIndex.from_db(conn), db.load_section_spans(conn)
+
+
+@eval_app.command("run")
+def eval_run(
+    set_name: str = typer.Option(..., "--set", help="Eval set: data/<set>.jsonl (dev, test, dev_v2...)"),
+    config: Path = typer.Option(..., help="Run config overlay, e.g. configs/s1-fixed-bm25.yaml"),
+    force: bool = typer.Option(False, help="Replace an existing results file"),
+) -> None:
+    """One retrieval run: results/<set>/<run name>.json + an eval_runs row. Calls the judge LLM."""
+    from securebot import tracing
+    from securebot.eval.run import ResultExistsError, run_experiment
+    from securebot.eval.run_config import load_run_config
+    from securebot.eval.validate_testset import load_rows
+    from securebot.index import db
+    from securebot.retrieve.pipeline import Retriever
+
+    cfg = load_run_config(config)
+    rows = load_rows(set_name)
+    with db.connect() as conn:
+        judge, store, index, spans = _eval_parts(cfg, conn)
+        retriever = Retriever.from_db(cfg, conn)
+        typer.echo(f"{cfg['run']['name']} on {set_name}: {len(rows)} questions")
+        try:
+            result = run_experiment(set_name, cfg, rows, retriever, judge, store, index, spans,
+                                    force=force, conn=conn)
+        except ResultExistsError as e:
+            typer.echo(str(e), err=True)
+            raise typer.Exit(code=1)
+        finally:
+            tracing.flush()
+    m = result["metrics"]
+    typer.echo(f"recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
+               f"MAP@10 {m['map@10']:.3f} | context tokens {m['context_tokens_mean']:.0f} | "
+               f"hidden sections {m['hidden_sections_total']}")
+
+
+@eval_app.command("rescore")
+def eval_rescore(
+    results: list[Path] = typer.Argument(..., help="results/<set>/*.json files to re-score"),
+    config: Path = typer.Option(Path("config.yaml"), help="Config naming the judge model and prompt"),
+) -> None:
+    """Re-score saved runs against the current pool (end of a stage). No search, no LLM call."""
+    from securebot.eval.run import rescore
+    from securebot.index import db
+
+    cfg = load_config(config)
+    with db.connect() as conn:
+        judge, store, index, spans = _eval_parts(cfg, conn)
+        for path in results:
+            m = rescore(path, judge, store, index, spans, conn=conn)["metrics"]
+            typer.echo(f"{path}: recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
+                       f"MAP@10 {m['map@10']:.3f}")
+
+
 @app.command()
 def index(
     strategy: str = typer.Option("all", help="fixed | overlap | structure | hierarchical | all"),
