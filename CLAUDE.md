@@ -57,6 +57,7 @@ Modules communicate only through the frozen dataclasses and functions in build-s
 - Embeddings are normalized; queries get the bge instruction prefix, chunks and HyDE passages don't. Exact pgvector search, no ANN index.
 - The model cites numbers only; code maps `[n]` to chunk/section/URL. Drop out-of-range markers (`bad_citation`); remove code not found verbatim (whitespace-normalized) in a cited chunk (`code_violation`).
 - Exact refusal string: `The OWASP Cheat Sheets don't cover this question.` Two gates: rerank score below τ (no LLM call) or the model returning that string. τ, the cap and prompts are tuned on the dev set only.
+- BM25 tokenizer is a config switch (`bm25.tokenizer: security | plain`, decided 2026-12-19). Compare them on the **dev** set before the stage-1 runs, keep the winner (ties keep `security`), report both on test. The tokenizer affects BM25 only: not chunk boundaries (tiktoken) and not embeddings (the bge model's own tokenizer).
 - HyDE passages feed dense only; BM25 keeps the original question; HyDE text never reaches the user or the answer context.
 - LLM calls use `gpt-6-luna` at its default temperature (it rejects `temperature=0`; decided 2026-12-18 to keep Luna rather than force 0). Repeatability comes from the cache: every call is cached (transforms by mode + prompt version + model + question; relevance labels by question ID + chunk text hash). Don't send a `temperature` parameter.
 - Datasets are frozen: changes mean new files (`test_v2.jsonl`) and new LangFuse dataset names.

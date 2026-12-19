@@ -4,7 +4,7 @@ corpus:
 chunking: structure        # fixed | overlap | structure | hierarchical
 contextual_prefix: false
 retriever: hybrid          # bm25 | dense | hybrid
-bm25: {k1: 1.2, b: 0.75}
+bm25: {k1: 1.2, b: 0.75, tokenizer: security}   # tokenizer: security | plain (chosen on dev)
 candidates_per_list: 50
 rrf_k: 60
 rerank:
