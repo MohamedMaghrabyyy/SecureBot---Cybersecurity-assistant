@@ -178,6 +178,36 @@ def eval_rescore(
                        f"MAP@10 {m['map@10']:.3f}")
 
 
+@eval_app.command("publish")
+def eval_publish(
+    results: list[Path] = typer.Argument(..., help="results/<set>/*.json files to publish"),
+    force: bool = typer.Option(False, help="Publish again even if these scores are published"),
+) -> None:
+    """Show saved runs as LangFuse experiments on their dataset. No search, no LLM call.
+    Publish after the stage's last rescore."""
+    from langfuse import get_client
+
+    from securebot.eval.langfuse_experiment import AlreadyPublishedError, publish_run
+    from securebot.settings import load_env
+
+    load_env()
+    client = get_client()
+    if not client.auth_check():
+        typer.echo("LangFuse keys missing or rejected (see .env)", err=True)
+        raise typer.Exit(code=1)
+    failed = False
+    for path in results:
+        try:
+            url = publish_run(client, path, force=force)
+            typer.echo(f"{path}: published {url or '(no URL: project id not resolved)'}")
+        except (AlreadyPublishedError, ValueError) as e:
+            typer.echo(f"{path}: {e}", err=True)
+            failed = True
+    client.flush()
+    if failed:
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def index(
     strategy: str = typer.Option("all", help="fixed | overlap | structure | hierarchical | all"),

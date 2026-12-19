@@ -116,7 +116,8 @@ def test_score_and_flush(fake):
     tracing.score(None, "rr", 1.0)  # no trace: ignored
     tracing.flush()
     assert fake.log[-2:] == [
-        ("score", {"trace_id": "trace-1", "name": "recall@budget", "value": 0.67, "comment": None}),
+        ("score", {"trace_id": "trace-1", "name": "recall@budget", "value": 0.67, "comment": None,
+                   "score_id": "trace-1-recall@budget"}),  # same id on a rescore: replaced
         ("flush",),
     ]
 

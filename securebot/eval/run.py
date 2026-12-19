@@ -3,7 +3,8 @@
 For each question: retrieve -> fill the context -> (answerable rows) judge the top 10 ranked
 chunks plus every context chunk -> score against the pooled relevant sections. Writes
 `results/<set>/<run name>.json` and an `eval_runs` row. Retrieval mode only (steps 0-6);
-end-to-end runs (step 7) and the LangFuse experiment link come later.
+end-to-end runs (step 7) come later. Part 2, the LangFuse experiment, is
+`langfuse_experiment.publish_run` (`securebot eval publish`), run on the saved file.
 
 Every question's ranked sections and context chunk IDs are saved, so `rescore` can re-score
 a run against the grown pool at the end of a stage without searching or judging again.

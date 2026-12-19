@@ -86,11 +86,15 @@ def current_trace_id() -> str | None:
 
 
 def score(trace_id: str | None, name: str, value: float | str, comment: str | None = None) -> None:
-    """Attach a score (e.g. 'rr', 'recall@budget') to a trace. No-op without a trace."""
+    """Attach a score (e.g. 'rr', 'recall@budget') to a trace. No-op without a trace.
+
+    The score ID is derived from trace and name, so scoring again (a rescore) replaces the
+    trace's score instead of adding a second one."""
     client = _get_client()
     if client is None or trace_id is None:
         return
-    client.create_score(trace_id=trace_id, name=name, value=value, comment=comment)
+    client.create_score(trace_id=trace_id, name=name, value=value, comment=comment,
+                        score_id=f"{trace_id}-{name}")
 
 
 def flush() -> None:
