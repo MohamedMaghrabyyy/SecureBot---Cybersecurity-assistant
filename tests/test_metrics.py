@@ -9,6 +9,7 @@ from securebot.eval.ranking_metrics import (
     rank_sections,
     recall_at_budget,
     reciprocal_rank,
+    seed_recall,
 )
 from securebot.types import Candidate, Chunk
 
@@ -104,3 +105,30 @@ def test_recall_at_budget_reads_the_filled_context_end_to_end():
     rel = {"S#a", "S#b"}
     assert reciprocal_rank(rank_sections(parts), rel) == 1.0
     assert recall_at_budget(rank_sections(ctx), rel) == pytest.approx(0.5)
+
+
+# ---- seed recall (judge-free check) ------------------------------------------------------
+
+SPANS = {"S": [("S#length", 0, 700), ("S#argon2id", 700, 1000), ("S#other", 1000, 2000)]}
+
+
+def span_chunk(start, end, sheet="S"):
+    return Chunk(chunk_id="c", strategy="fixed", sheet_id=sheet, section_ids=["S#length"],
+                 start_char=start, end_char=end, token_count=1, has_code=False, prefix="",
+                 text="x", parent_chunk_id=None)
+
+
+def test_seed_recall_counts_any_overlap():
+    ctx = [span_chunk(400, 800)]                   # 100 chars of argon2id (25%): still found
+    assert seed_recall(ctx, ["S#argon2id", "S#other"], SPANS) == pytest.approx(0.5)
+
+
+def test_seed_recall_ignores_touching_edges_and_other_sheets():
+    assert seed_recall([span_chunk(0, 700)], ["S#argon2id"], SPANS) == 0.0
+    assert seed_recall([span_chunk(700, 900, sheet="T")], ["S#argon2id"], SPANS) == 0.0
+
+
+def test_seed_recall_edges():
+    assert seed_recall([span_chunk(0, 10)], [], SPANS) == 0.0
+    with pytest.raises(KeyError):
+        seed_recall([span_chunk(0, 10)], ["S#missing"], SPANS)

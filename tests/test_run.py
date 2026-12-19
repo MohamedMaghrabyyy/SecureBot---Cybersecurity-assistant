@@ -106,6 +106,8 @@ def test_scores_match_hand_computed_values(setup):
     assert s["ap@10"] == pytest.approx((1 / 1 + 2 / 3) / 2)
     # c2 touches 10 chars of S#c but is not relevant, so it credits nothing
     assert s["credited_sections"] == ["S#a"] and s["below_share_sections"] == []
+    assert s["seed_recall"] == 1.0                             # seed S#a is in the context
+    assert result["metrics"]["seed_recall"] == 1.0
     m = result["metrics"]
     assert (m["recall@budget"], m["mrr"], m["n_answerable"], m["n_questions"]) == (0.5, 1.0, 1, 2)
     assert m["by_type"]["direct"]["n"] == 1 and "unanswerable" not in m["by_type"]
@@ -225,3 +227,14 @@ def test_label_run_backfills_slices_before_a_rescore(tmp_path):
         R.rescore(path, judge, store, index, SPANS)
     R.label_run(path, judge, ROWS, index, SPANS, workers=2)
     assert R.rescore(path, judge, store, index, SPANS)["per_question"][0]["scores"]["pool_size"] == 1
+
+
+def test_rescore_fills_seed_sections_for_older_runs(setup):
+    setup.run()
+    saved = json.loads(setup.path.read_text(encoding="utf-8"))
+    for r in saved["per_question"]:
+        del r["seed_sections"]                    # as saved before seed recall existed
+    setup.path.write_text(json.dumps(saved), encoding="utf-8")
+    rows = [{**ROWS[0], "seed_sections": ["S#d"]}, ROWS[1]]   # S#d is not in the context
+    result = R.rescore(setup.path, setup.judge, setup.store, setup.index, SPANS, rows=rows)
+    assert result["per_question"][0]["scores"]["seed_recall"] == 0.0

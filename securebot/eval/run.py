@@ -23,7 +23,7 @@ from pathlib import Path
 from securebot import tracing
 from securebot.eval.ranking_metrics import (DEFAULT_K, SectionSpans, average_precision_at_k,
                                             mean, rank_sections, recall_at_budget,
-                                            reciprocal_rank)
+                                            reciprocal_rank, seed_recall)
 from securebot.eval.relevance_judge import LabelStore, RelevanceJudge, chunk_hash
 from securebot.eval.slices import credited_sections, slices_to_judge
 from securebot.retrieve.context import assemble_context, count_tokens
@@ -31,7 +31,7 @@ from securebot.retrieve.filters import resolve_filters
 from securebot.types import Chunk
 
 RESULTS_DIR = Path("results")
-METRICS = ("recall@budget", "rr", "ap@10")
+METRICS = ("recall@budget", "rr", "ap@10", "seed_recall")
 
 
 class ResultExistsError(RuntimeError):
@@ -96,6 +96,8 @@ def score_question(rec: dict, relevant: set[str], labels: dict[str, bool], index
         "recall@budget": recall_at_budget(credited, relevant),
         "rr": reciprocal_rank(rec["ranked_sections"], relevant, DEFAULT_K),
         "ap@10": average_precision_at_k(rec["ranked_sections"], relevant, DEFAULT_K),
+        # judge-free check: the seed sections the reference answer came from, any overlap
+        "seed_recall": seed_recall(ctx_chunks, rec["seed_sections"], spans),
         "credited_sections": sorted(credited),
         # credited only thanks to slices: the 30% share rule would not have counted them
         "below_share_sections": sorted(credited - by_share),
@@ -122,7 +124,8 @@ def aggregate(per_question: list[dict]) -> dict:
         by_type[r["type"]].append(r)
     out["by_type"] = {t: {"n": len(rs), "recall@budget": mean([r["scores"]["recall@budget"] for r in rs]),
                           "mrr": mean([r["scores"]["rr"] for r in rs]),
-                          "map@10": mean([r["scores"]["ap@10"] for r in rs])}
+                          "map@10": mean([r["scores"]["ap@10"] for r in rs]),
+                          "seed_recall": mean([r["scores"]["seed_recall"] for r in rs])}
                       for t, rs in sorted(by_type.items())}
     return out
 
@@ -186,7 +189,7 @@ def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge:
             ctx = assemble_context(cands, cfg, retriever.parents)
             latency_ms = round((time.perf_counter() - t0) * 1000)
             rec = {"id": row["id"], "type": row["type"], "answerable": row["answerable"],
-                   "filters": filters, "latency_ms": latency_ms,
+                   "seed_sections": row["seed_sections"], "filters": filters, "latency_ms": latency_ms,
                    "ranked_chunk_ids": [c.chunk.chunk_id for c in cands],
                    "ranked_sections": rank_sections(cands),
                    "context_chunk_ids": [c.chunk.chunk_id for c in ctx],
@@ -210,11 +213,20 @@ def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge:
 
 
 def rescore(path: Path, judge: RelevanceJudge, store: LabelStore, index: ChunkIndex,
-            spans: SectionSpans, conn=None) -> dict:
-    """Re-score a saved run against the current pool (end of a stage); no search, no LLM."""
+            spans: SectionSpans, conn=None, rows: list[dict] | None = None) -> dict:
+    """Re-score a saved run against the current pool (end of a stage); no search, no LLM.
+    Runs saved before seed recall existed get their seed sections from `rows` (default:
+    data/<dataset>.jsonl)."""
     result = json.loads(Path(path).read_text(encoding="utf-8"))
     if result["judge"] != {"model": judge.model, "prompt_version": judge.prompt_version}:
         raise ValueError(f"{path} was judged with {result['judge']}, not this judge")
+    if any("seed_sections" not in r for r in result["per_question"]):
+        if rows is None:
+            from securebot.eval.validate_testset import load_rows
+            rows = load_rows(result["dataset"])
+        seeds = {r["id"]: r["seed_sections"] for r in rows}
+        for r in result["per_question"]:
+            r.setdefault("seed_sections", seeds[r["id"]])
     result["rescored_at"] = datetime.now(timezone.utc).isoformat()
     _score_and_save(result, judge, store, index, spans, Path(path), conn)
     return result

@@ -264,6 +264,7 @@
         "recall@budget": 0.875,
         "rr": 0.5,
         "ap@10": 0.09375,
+        "seed_recall": 1.0,
         "credited_sections": [
           "Authentication_Cheat_Sheet#recommended-process-if-the-user-does-not-have-multifactor-authentication-enabled",
           "Authentication_Cheat_Sheet#recommended-process-if-the-user-has-multifactor-authentication-enabled",
@@ -275,7 +276,10 @@
         ],
         "below_share_sections": [],
         "pool_size": 8
-      }
+      },
+      "seed_sections": [
+        "Forgot_Password_Cheat_Sheet#url-tokens"
+      ]
     },
     {
       "id": "d002",
@@ -453,6 +457,7 @@
         "recall@budget": 0.6071428571428571,
         "rr": 1.0,
         "ap@10": 1.0,
+        "seed_recall": 1.0,
         "credited_sections": [
           "File_Upload_Cheat_Sheet#content-type-validation",
           "GraphQL_Cheat_Sheet#general-practices",
@@ -474,7 +479,10 @@
         ],
         "below_share_sections": [],
         "pool_size": 28
-      }
+      },
+      "seed_sections": [
+        "Input_Validation_Cheat_Sheet#allowlist-vs-denylist"
+      ]
     },
     {
       "id": "d003",
@@ -648,6 +656,7 @@
         "recall@budget": 0.5,
         "rr": 0.5,
         "ap@10": 0.3963095238095238,
+        "seed_recall": 1.0,
         "credited_sections": [
           "Kubernetes_Security_Cheat_Sheet#enable-audit-logging",
           "Kubernetes_Security_Cheat_Sheet#implementing-role-based-access-control-in-kubernetes",
@@ -658,7 +667,10 @@
         ],
         "below_share_sections": [],
         "pool_size": 12
-      }
+      },
+      "seed_sections": [
+        "Kubernetes_Security_Cheat_Sheet#implementing-role-based-access-control-in-kubernetes"
+      ]
     },
     {
       "id": "d004",
@@ -861,13 +873,17 @@
         "recall@budget": 0.2857142857142857,
         "rr": 1.0,
         "ap@10": 0.14285714285714285,
+        "seed_recall": 1.0,
         "credited_sections": [
           "Server_Side_Template_Injection_Prevention_Cheat_Sheet#introduction",
           "Server_Side_Template_Injection_Prevention_Cheat_Sheet#keep-the-render-context-minimal"
         ],
         "below_share_sections": [],
         "pool_size": 7
-      }
+      },
+      "seed_sections": [
+        "Server_Side_Template_Injection_Prevention_Cheat_Sheet#introduction"
+      ]
     },
     {
       "id": "d005",
@@ -1072,6 +1088,7 @@
         "recall@budget": 0.7222222222222222,
         "rr": 0.5,
         "ap@10": 0.7071031746031746,
+        "seed_recall": 1.0,
         "credited_sections": [
           "DOM_Clobbering_Prevention_Cheat_Sheet#1-html-sanitization",
           "DOM_Clobbering_Prevention_Cheat_Sheet#10-apply-browser-feature-detection",
@@ -1089,7 +1106,10 @@
         ],
         "below_share_sections": [],
         "pool_size": 18
-      }
+      },
+      "seed_sections": [
+        "DOM_Clobbering_Prevention_Cheat_Sheet#introduction"
+      ]
     },
     {
       "id": "d006",
@@ -1262,6 +1282,7 @@
         "recall@budget": 0.6,
         "rr": 0.5,
         "ap@10": 0.35583333333333333,
+        "seed_recall": 1.0,
         "credited_sections": [
           "Third_Party_Payment_Gateway_Integration_Cheat_Sheet#2-redirect-to-webhook",
           "Third_Party_Payment_Gateway_Integration_Cheat_Sheet#references",
@@ -1272,7 +1293,10 @@
         ],
         "below_share_sections": [],
         "pool_size": 10
-      }
+      },
+      "seed_sections": [
+        "Webhook_Security_Cheat_Sheet#signature-verification"
+      ]
     },
     {
       "id": "d007",
@@ -1446,12 +1470,17 @@
         "recall@budget": 0.125,
         "rr": 0.5,
         "ap@10": 0.0625,
+        "seed_recall": 0.0,
         "credited_sections": [
           "Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet#examples"
         ],
         "below_share_sections": [],
         "pool_size": 8
-      }
+      },
+      "seed_sections": [
+        "Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet#introduction",
+        "Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet#mitigation"
+      ]
     },
     {
       "id": "d008",
@@ -1635,6 +1664,7 @@
         "recall@budget": 0.6875,
         "rr": 1.0,
         "ap@10": 0.4714285714285714,
+        "seed_recall": 0.5,
         "credited_sections": [
           "Automotive_Security_Cheat_Sheet#restrict-access-and-protect-data",
           "Cryptographic_Storage_Cheat_Sheet#algorithms",
@@ -1650,7 +1680,11 @@
         ],
         "below_share_sections": [],
         "pool_size": 16
-      }
+      },
+      "seed_sections": [
+        "Key_Management_Cheat_Sheet#storage",
+        "Cryptographic_Storage_Cheat_Sheet#key-storage"
+      ]
     },
     {
       "id": "d009",
@@ -1826,6 +1860,7 @@
         "recall@budget": 0.625,
         "rr": 1.0,
         "ap@10": 0.38630952380952377,
+        "seed_recall": 0.0,
         "credited_sections": [
           "Identity_Propagation_Patterns_Cheat_Sheet#token-exchange",
           "JSON_Web_Token_Cheat_Sheet#claims",
@@ -1840,7 +1875,11 @@
         ],
         "below_share_sections": [],
         "pool_size": 16
-      }
+      },
+      "seed_sections": [
+        "OAuth2_Cheat_Sheet#access-token-privilege-restriction",
+        "JSON_Web_Token_Cheat_Sheet#issuer-and-audience-confusion"
+      ]
     },
     {
       "id": "d010",
@@ -2000,12 +2039,16 @@
         "recall@budget": 1.0,
         "rr": 1.0,
         "ap@10": 1.0,
+        "seed_recall": 1.0,
         "credited_sections": [
           "Docker_Security_Cheat_Sheet#rule-8-set-filesystem-and-volumes-to-read-only"
         ],
         "below_share_sections": [],
         "pool_size": 1
-      }
+      },
+      "seed_sections": [
+        "Docker_Security_Cheat_Sheet#rule-8-set-filesystem-and-volumes-to-read-only"
+      ]
     },
     {
       "id": "d011",
@@ -2177,6 +2220,7 @@
         "recall@budget": 0.8,
         "rr": 1.0,
         "ap@10": 0.40714285714285714,
+        "seed_recall": 0.0,
         "credited_sections": [
           "DotNet_Security_Cheat_Sheet#configuration-and-deployment",
           "GraphQL_Cheat_Sheet#dont-return-excessive-errors",
@@ -2189,7 +2233,11 @@
         ],
         "below_share_sections": [],
         "pool_size": 10
-      }
+      },
+      "seed_sections": [
+        "Error_Handling_Cheat_Sheet#objective",
+        "Error_Handling_Cheat_Sheet#context"
+      ]
     },
     {
       "id": "d012",
@@ -2379,6 +2427,7 @@
         "recall@budget": 0.391304347826087,
         "rr": 1.0,
         "ap@10": 0.2828571428571428,
+        "seed_recall": 0.0,
         "credited_sections": [
           "Bot_Management_and_Anti-Automation_Cheat_Sheet#threat-modeling-before-controls",
           "Business_Logic_Security_Cheat_Sheet#introduction",
@@ -2392,7 +2441,10 @@
         ],
         "below_share_sections": [],
         "pool_size": 23
-      }
+      },
+      "seed_sections": [
+        "Bot_Management_and_Anti-Automation_Cheat_Sheet#rate-limiting-and-quotas"
+      ]
     },
     {
       "id": "d013",
@@ -2575,7 +2627,8 @@
         "Subdomain_Takeover_Prevention_Cheat_Sheet#introduction"
       ],
       "context_tokens": 4082,
-      "trace_id": "747ee7789cb982430ce928bc6be95d20"
+      "trace_id": "747ee7789cb982430ce928bc6be95d20",
+      "seed_sections": []
     },
     {
       "id": "d016",
@@ -2762,7 +2815,8 @@
         "Secure_Cloud_Architecture_Cheat_Sheet#ddos-protection"
       ],
       "context_tokens": 4040,
-      "trace_id": "ef4ce036dab9d267c12b2baf4195414f"
+      "trace_id": "ef4ce036dab9d267c12b2baf4195414f",
+      "seed_sections": []
     },
     {
       "id": "d015",
@@ -2958,11 +3012,13 @@
         "Session_Management_Cheat_Sheet#transport-layer-security"
       ],
       "context_tokens": 4030,
-      "trace_id": "c39e718bbe57224d4b824fff00907834"
+      "trace_id": "c39e718bbe57224d4b824fff00907834",
+      "seed_sections": []
     }
   ],
   "metrics": {
     "recall@budget": 0.601573642742121,
+    "seed_recall": 0.625,
     "mrr": 0.7916666666666666,
     "map@10": 0.4421742724867725,
     "n_questions": 15,
@@ -2977,39 +3033,45 @@
         "n": 2,
         "recall@budget": 0.503968253968254,
         "mrr": 0.75,
-        "map@10": 0.4249801587301587
+        "map@10": 0.4249801587301587,
+        "seed_recall": 1.0
       },
       "cross_sheet": {
         "n": 2,
         "recall@budget": 0.65625,
         "mrr": 1.0,
-        "map@10": 0.4288690476190476
+        "map@10": 0.4288690476190476,
+        "seed_recall": 0.25
       },
       "direct": {
         "n": 3,
         "recall@budget": 0.6607142857142857,
         "mrr": 0.6666666666666666,
-        "map@10": 0.4966865079365079
+        "map@10": 0.4966865079365079,
+        "seed_recall": 1.0
       },
       "exact_term": {
         "n": 1,
         "recall@budget": 1.0,
         "mrr": 1.0,
-        "map@10": 1.0
+        "map@10": 1.0,
+        "seed_recall": 1.0
       },
       "lay_terminology": {
         "n": 2,
         "recall@budget": 0.5956521739130435,
         "mrr": 1.0,
-        "map@10": 0.345
+        "map@10": 0.345,
+        "seed_recall": 0.0
       },
       "scenario": {
         "n": 2,
         "recall@budget": 0.3625,
         "mrr": 0.5,
-        "map@10": 0.20916666666666667
+        "map@10": 0.20916666666666667,
+        "seed_recall": 0.5
       }
     }
   },
-  "rescored_at": "2026-12-19T20:31:49.660524+00:00"
+  "rescored_at": "2026-12-19T20:52:53.907680+00:00"
 }

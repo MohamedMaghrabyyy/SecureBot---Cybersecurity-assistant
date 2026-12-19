@@ -9,6 +9,9 @@ sections its chunks point to: that keeps the four chunking strategies comparable
   divided by min(|relevant|, k) so a perfect ranking scores 1.0.
 - recall_at_budget: share of the relevant sections credited inside the filled context
   (retrieve/context.py); the metric that decides retrieval choices (design.md §9.3).
+- seed_recall: share of the question's seed sections (the ones its reference answer was
+  written from) that overlap the filled context by at least one character. No judge:
+  reported only, as an independent check on the judge-based numbers.
 
 Which sections a context chunk gives evidence for (its relevant section slices) is decided
 in eval/slices.py; RR and AP@10 rank sections by the 30% share rule (rank_sections).
@@ -50,6 +53,24 @@ def average_precision_at_k(ranked: Sequence[str], relevant: set[str], k: int = D
             hits += 1
             total += hits / i
     return total / min(len(relevant), k)
+
+
+def seed_recall(context_chunks: Iterable[Chunk], seeds: Sequence[str],
+                section_spans: "SectionSpans") -> float:
+    """|seed sections overlapping a context chunk by >= 1 char| / |seeds|; no seeds = 0."""
+    if not seeds:
+        return 0.0
+    where = {sid: (sheet, start, end) for sheet, spans in section_spans.items()
+             for sid, start, end in spans}
+    chunks = list(context_chunks)
+    found = 0
+    for sid in seeds:
+        if sid not in where:
+            raise KeyError(f"seed section {sid} is not in the sections table")
+        sheet, start, end = where[sid]
+        found += any(c.sheet_id == sheet and min(c.end_char, end) > max(c.start_char, start)
+                     for c in chunks)
+    return found / len(seeds)
 
 
 def recall_at_budget(context_sections: Iterable[str], relevant: set[str]) -> float:

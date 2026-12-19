@@ -156,7 +156,7 @@ def eval_run(
             tracing.flush()
     m = result["metrics"]
     typer.echo(f"recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
-               f"MAP@10 {m['map@10']:.3f} | context tokens {m['context_tokens_mean']:.0f} | "
+               f"MAP@10 {m['map@10']:.3f} | seed recall {m['seed_recall']:.3f} | context tokens {m['context_tokens_mean']:.0f} | "
                f"credited below the 30% share {m['below_share_total']}")
 
 
@@ -190,7 +190,7 @@ def eval_rescore(
                 typer.echo(f"{path}: {e}; run again with --label", err=True)
                 raise typer.Exit(code=1)
             typer.echo(f"{path}: recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
-                       f"MAP@10 {m['map@10']:.3f}")
+                       f"MAP@10 {m['map@10']:.3f} | seed recall {m['seed_recall']:.3f}")
 
 
 @eval_app.command("publish")

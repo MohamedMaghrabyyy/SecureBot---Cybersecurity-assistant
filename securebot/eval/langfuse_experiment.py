@@ -18,8 +18,8 @@ from typing import Any
 
 from securebot.eval.datasets import dataset_name
 
-ITEM_SCORES = ("recall@budget", "rr", "ap@10")
-RUN_SCORES = ("recall@budget", "mrr", "map@10", "context_tokens_mean")
+ITEM_SCORES = ("recall@budget", "rr", "ap@10", "seed_recall")
+RUN_SCORES = ("recall@budget", "mrr", "map@10", "seed_recall", "context_tokens_mean")
 TOP_N_SHOWN = 10
 
 
