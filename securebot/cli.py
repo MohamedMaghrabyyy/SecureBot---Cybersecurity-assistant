@@ -46,11 +46,19 @@ def ingest(config: Path = typer.Option(Path("config.yaml"), help="Config file"))
     typer.echo("saved to Postgres: sheets, sections")
 
 
-def _validated_sets() -> dict[str, list[dict]]:
-    from securebot.eval.validate_testset import load_rows, section_paths_from_db, validate
+def _validated_sets(test: str | None = None, dev: str | None = None) -> dict[str, list[dict]]:
+    """Validate a test file and a dev file together (default: the newest version of each).
+    Keys are the roles 'test' and 'dev'."""
+    from securebot.eval.validate_testset import (latest_set, load_rows, role_of,
+                                                 section_paths_from_db, validate)
     from securebot.index import db
 
-    sets = {name: load_rows(name) for name in ("test", "dev")}
+    names = {"test": test or latest_set("test"), "dev": dev or latest_set("dev")}
+    for role, name in names.items():
+        if role_of(name) != role:
+            raise typer.BadParameter(f"{name!r} is not a {role} set")
+    typer.echo(f"checking data/{names['test']}.jsonl + data/{names['dev']}.jsonl")
+    sets = {role: load_rows(name) for role, name in names.items()}
     with db.connect() as conn:
         errors = validate(sets, section_paths_from_db(conn))
     if errors:
@@ -61,9 +69,12 @@ def _validated_sets() -> dict[str, list[dict]]:
 
 
 @eval_app.command("validate")
-def eval_validate() -> None:
-    """Check data/test.jsonl and data/dev.jsonl against the sections table."""
-    sets = _validated_sets()
+def eval_validate(
+    test: str = typer.Option(None, help="Test set file stem (default: newest test / test_vN)"),
+    dev: str = typer.Option(None, help="Dev set file stem (default: newest dev / dev_vN)"),
+) -> None:
+    """Check a test and a dev file together against the sections table."""
+    sets = _validated_sets(test, dev)
     unanswerable = sum(not r["answerable"] for rows in sets.values() for r in rows)
     typer.echo(f"valid: {len(sets['test'])} test + {len(sets['dev'])} dev rows, "
                f"{unanswerable} unanswerable, every seed section exists, no shared seeds")
@@ -71,7 +82,7 @@ def eval_validate() -> None:
 
 @eval_app.command("upload")
 def eval_upload(
-    set_name: str = typer.Option(..., "--set", help="test or dev"),
+    set_name: str = typer.Option(..., "--set", help="test, dev or a new version (dev_v2...)"),
     config: Path = typer.Option(Path("config.yaml"), help="Config file"),
 ) -> None:
     """Create the LangFuse dataset securebot-<set> once (refuses to overwrite)."""
@@ -80,9 +91,13 @@ def eval_upload(
     from securebot.eval.datasets import DatasetExistsError, upload_dataset
     from securebot.settings import load_env
 
-    if set_name not in ("test", "dev"):
-        raise typer.BadParameter("--set must be test or dev")
-    rows = _validated_sets()[set_name]
+    from securebot.eval.validate_testset import role_of
+
+    try:
+        role = role_of(set_name)
+    except ValueError as e:
+        raise typer.BadParameter(str(e))
+    rows = _validated_sets(**{role: set_name})[role]  # checked together with the other set
     load_env()
     client = get_client()
     if not client.auth_check():

@@ -8,7 +8,7 @@ class DatasetExistsError(RuntimeError):
 
 
 def dataset_name(set_name: str) -> str:
-    return f"{DATASET_PREFIX}-{set_name}"  # e.g. 'securebot-test'
+    return f"{DATASET_PREFIX}-{set_name.replace('_', '-')}"  # 'securebot-test', 'securebot-dev-v2'
 
 
 def dataset_exists(client, name: str) -> bool:

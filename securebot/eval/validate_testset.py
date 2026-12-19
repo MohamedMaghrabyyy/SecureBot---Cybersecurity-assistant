@@ -1,6 +1,7 @@
 """Checks the frozen eval sets (design.md §9.1, build-spec.md §7 M1). Never edits them."""
 
 import json
+import re
 from pathlib import Path
 
 DATA_DIR = Path("data")
@@ -9,6 +10,21 @@ EXPECTED_UNANSWERABLE = 11  # 8 test + 3 dev
 TYPES = {"direct", "concept", "scenario", "cross_sheet", "exact_term", "lay_terminology",
          "unanswerable"}
 KEYS = {"id", "type", "answerable", "question", "seed_sections", "seed_paths", "reference_answer"}
+
+
+def role_of(set_name: str) -> str:
+    """'dev_v2' -> 'dev'. Frozen sets change only by new files: <role>_v<N>.jsonl."""
+    m = re.fullmatch(r"(test|dev)(?:_v(\d+))?", set_name)
+    if not m:
+        raise ValueError(f"unknown eval set {set_name!r}: expected test, dev or <test|dev>_v<N>")
+    return m.group(1)
+
+
+def latest_set(role: str, data_dir: Path = DATA_DIR) -> str:
+    """The newest version of a set: 'dev' or the highest 'dev_vN' present."""
+    versions = [(int(m.group(1)), p.stem) for p in Path(data_dir).glob(f"{role}_v*.jsonl")
+                if (m := re.fullmatch(rf"{role}_v(\d+)", p.stem))]
+    return max(versions)[1] if versions else role
 
 
 def load_rows(name: str, data_dir: Path = DATA_DIR) -> list[dict]:

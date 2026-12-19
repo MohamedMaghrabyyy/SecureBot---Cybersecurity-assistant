@@ -99,3 +99,24 @@ def test_upload_refuses_to_overwrite():
     with pytest.raises(datasets.DatasetExistsError):
         datasets.upload_dataset(client, "test", sets["test"], "abc")
     assert client.datasets["securebot-test"] == []  # untouched
+
+
+def test_versioned_set_names(tmp_path):
+    from securebot.eval.validate_testset import latest_set, role_of
+
+    assert role_of("dev") == "dev" and role_of("dev_v2") == "dev" and role_of("test_v10") == "test"
+    with pytest.raises(ValueError):
+        role_of("devv2")
+    for name in ("dev", "dev_v2", "dev_v10", "test"):
+        (tmp_path / f"{name}.jsonl").write_text("", encoding="utf-8")
+    assert latest_set("dev", tmp_path) == "dev_v10"   # numeric, not alphabetical
+    assert latest_set("test", tmp_path) == "test"
+    assert datasets.dataset_name("dev_v2") == "securebot-dev-v2"
+
+
+def test_dev_v2_replaces_only_d014():
+    old = {r["id"]: r for r in load_rows("dev", ROOT / "data")}
+    new = {r["id"]: r for r in load_rows("dev_v2", ROOT / "data")}
+    assert set(old) - set(new) == {"d014"} and set(new) - set(old) == {"d016"}
+    assert all(old[i] == new[i] for i in old if i != "d014")
+    assert new["d016"]["answerable"] is False and new["d016"]["seed_sections"] == []
