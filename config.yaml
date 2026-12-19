@@ -26,8 +26,11 @@ refusal_threshold: null    # tuned on dev
 models:
   generator: gpt-6-luna
   embedding: BAAI/bge-base-en-v1.5   # local, 768 dims
+  embedding_query_instruction: "Represent this sentence for searching relevant passages: "   # bge: questions only, never chunks or HyDE passages
   judge: gpt-6-luna   # same model as the generator
 prompts:                   # prompt file versions in prompts/ (a change = a new file, never an edit)
   relevance_judge: relevance_judge_v1
+embedding:
+  batch_size: 32           # chunks per encode call on CPU
 eval:
   judge_workers: 8         # relevance-judge calls sent at once (each takes ~4-7 s)

@@ -8,11 +8,18 @@ from securebot.settings import database_url
 from securebot.types import Chunk, ParsedSheet
 
 __all__ = ["connect", "parent_ids", "upsert_sheets", "upsert_sections", "upsert_chunks",
-           "load_chunks", "load_section_spans"]
+           "load_chunks", "load_section_spans", "SEARCHABLE", "chunks_missing_embeddings",
+           "upsert_embeddings", "count_embeddings"]
+
+# Chunk kinds that are searched, so get embeddings; hierarchical parents are only context.
+SEARCHABLE = ("fixed", "overlap", "structure", "hier_child")
 
 
 def connect(autocommit: bool = False) -> psycopg.Connection:
-    return psycopg.connect(database_url(), autocommit=autocommit)
+    conn = psycopg.connect(database_url(), autocommit=autocommit)
+    from pgvector.psycopg import register_vector
+    register_vector(conn)  # numpy arrays <-> the VECTOR column type
+    return conn
 
 
 def upsert_sheets(conn: psycopg.Connection, sheets: list[ParsedSheet], commit: str,
@@ -114,3 +121,54 @@ def load_section_spans(conn: psycopg.Connection) -> dict[str, list[tuple[str, in
             " ORDER BY sheet_id, start_char"):
         spans.setdefault(sheet_id, []).append((sid, start, end))
     return spans
+
+
+def chunks_missing_embeddings(conn: psycopg.Connection, strategy: str, model: str,
+                              with_prefix: bool = False) -> list[Chunk]:
+    """Chunks of one searchable strategy that have no embedding for this model yet."""
+    if strategy not in SEARCHABLE:
+        raise ValueError(f"{strategy!r} is not searchable, so it gets no embeddings")
+    rows = conn.execute(
+        """
+        SELECT c.chunk_id, c.strategy, c.sheet_id, c.section_ids, c.start_char, c.end_char,
+               c.token_count, c.has_code, c.prefix, c.text, c.parent_chunk_id
+        FROM chunks c
+        WHERE c.strategy = %s AND NOT EXISTS (
+          SELECT 1 FROM chunk_embeddings e
+          WHERE e.chunk_id = c.chunk_id AND e.model = %s AND e.with_prefix = %s)
+        ORDER BY c.chunk_id
+        """,
+        (strategy, model, with_prefix),
+    ).fetchall()
+    return [Chunk(*r) for r in rows]
+
+
+def upsert_embeddings(conn: psycopg.Connection, chunk_ids: list[str], vectors, model: str,
+                      with_prefix: bool = False) -> None:
+    """Store one vector per chunk (replacing an older one for the same model and flag)."""
+    if len(chunk_ids) != len(vectors):
+        raise ValueError("one vector per chunk ID")
+    with conn.cursor() as cur:
+        cur.executemany(
+            """
+            INSERT INTO chunk_embeddings (chunk_id, model, with_prefix, embedding)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (chunk_id, model, with_prefix) DO UPDATE SET embedding = EXCLUDED.embedding
+            """,
+            [(cid, model, with_prefix, v) for cid, v in zip(chunk_ids, vectors)],
+        )
+
+
+def count_embeddings(conn: psycopg.Connection, model: str, with_prefix: bool = False) -> dict:
+    """Searchable chunks and their embeddings per strategy: {strategy: (chunks, embedded)}."""
+    rows = conn.execute(
+        """
+        SELECT c.strategy, count(*), count(e.chunk_id)
+        FROM chunks c LEFT JOIN chunk_embeddings e
+          ON e.chunk_id = c.chunk_id AND e.model = %s AND e.with_prefix = %s
+        WHERE c.strategy = ANY(%s)
+        GROUP BY c.strategy ORDER BY c.strategy
+        """,
+        (model, with_prefix, list(SEARCHABLE)),
+    ).fetchall()
+    return {s: (n, e) for s, n, e in rows}

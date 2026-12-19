@@ -227,21 +227,32 @@ def eval_publish(
 def index(
     strategy: str = typer.Option("all", help="fixed | overlap | structure | hierarchical | all"),
     config: Path = typer.Option(Path("config.yaml"), help="Config file"),
+    chunks: bool = typer.Option(True, help="Re-chunk the corpus first (--no-chunks: embed only)"),
+    embed: bool = typer.Option(True, help="Embed the searchable chunks that have no embedding"),
 ) -> None:
-    """Chunk every sheet with one or all strategies and save the chunks to Postgres.
-    (Embedding the chunks is added in M3.)"""
-    import statistics
-
-    from securebot.chunking.base import DB_STRATEGIES, STRATEGIES, chunk_sheets, get_chunker
-    from securebot.chunking.tokens import HFTokenCounter
-    from securebot.index import db
-    from securebot.ingest.manifest import sheet_paths
-    from securebot.ingest.parser import parse_sheet
+    """Chunk every sheet with one or all strategies, save the chunks to Postgres, then embed
+    the searchable chunks that have no embedding yet (local model, no API call)."""
+    from securebot.chunking.base import DB_STRATEGIES, STRATEGIES
 
     cfg = load_config(config)
     names = list(STRATEGIES) if strategy == "all" else [strategy]
     if any(n not in STRATEGIES for n in names):
         raise typer.BadParameter(f"--strategy must be one of {STRATEGIES} or all")
+    if chunks:
+        _chunk(cfg, names)
+    if embed:
+        _embed(cfg, [k for n in names for k in DB_STRATEGIES[n]])
+
+
+def _chunk(cfg: dict, names: list[str]) -> None:
+    import statistics
+
+    from securebot.chunking.base import DB_STRATEGIES, chunk_sheets, get_chunker
+    from securebot.chunking.tokens import HFTokenCounter
+    from securebot.index import db
+    from securebot.ingest.manifest import sheet_paths
+    from securebot.ingest.parser import parse_sheet
+
     commit = cfg["corpus"]["commit"]
     sheets = [parse_sheet(p, commit) for p in sheet_paths(CORPUS_DIR)]
     if not sheets:
@@ -257,6 +268,32 @@ def index(
             typer.echo(f"{kind:12} {len(sizes):5} chunks | median {statistics.median(sizes):5.0f} "
                        f"| max {max(sizes):5} tokens")
         typer.echo(f"{'':12} saved: {result}")
+
+
+EMBED_SAVE_EVERY = 256  # chunks per commit, so an interrupted run keeps what it embedded
+
+
+def _embed(cfg: dict, kinds: list[str]) -> None:
+    from securebot.index import db
+    from securebot.index.embed import Embedder
+
+    embedder = Embedder(cfg)
+    model = cfg["models"]["embedding"]
+    with db.connect() as conn:
+        for kind in [k for k in kinds if k in db.SEARCHABLE]:
+            todo = db.chunks_missing_embeddings(conn, kind, model)
+            cut = sum(c.token_count > embedder.max_tokens for c in todo) if todo else 0
+            typer.echo(f"{kind:12} {len(todo):5} chunks to embed"
+                       + (f" ({cut} longer than {embedder.max_tokens} tokens: the model reads "
+                          f"only their start)" if cut else ""))
+            for i in range(0, len(todo), EMBED_SAVE_EVERY):
+                part = todo[i:i + EMBED_SAVE_EVERY]
+                vecs = embedder.embed_passages([c.text for c in part])
+                db.upsert_embeddings(conn, [c.chunk_id for c in part], vecs, model)
+                conn.commit()
+                typer.echo(f"{'':12} {min(i + EMBED_SAVE_EVERY, len(todo)):5} / {len(todo)}")
+        for kind, (n, e) in db.count_embeddings(conn, model).items():
+            typer.echo(f"{kind:12} {e:5} / {n} chunks embedded")
 
 
 @app.command()
