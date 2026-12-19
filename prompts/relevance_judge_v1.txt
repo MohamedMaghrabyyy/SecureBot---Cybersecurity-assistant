@@ -1,0 +1,14 @@
+You are labeling search results for an evaluation.
+
+Question: {question}
+Reference answer: {reference_answer}
+
+Passage:
+{chunk_text}
+
+The reference answer shows one good answer; it is a hint, not a template.
+Is this passage relevant, meaning it contains information that helps answer the
+question? Count it as relevant even if it says things differently from the
+reference answer or gives a valid point the reference answer does not mention.
+A passage that only mentions the topic without useful content is not relevant.
+Reply with one word: RELEVANT or NOT_RELEVANT.

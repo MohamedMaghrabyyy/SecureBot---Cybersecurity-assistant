@@ -1,0 +1,36 @@
+# Names that switch on the framework auto-filter (design.md §6, auto_framework_filter).
+# Built from the 19 framework sheets' own titles only (no eval question was looked at), so
+# the list is not tuned on dev or test. A name matches as a whole word, case-insensitive.
+# Each name lists the framework sheets it unlocks; general sheets always stay searchable.
+# Left out on purpose: bare "node" (graph nodes), bare "c" (letter), "java" inside
+# "javascript" (whole-word matching already keeps them apart).
+aliases:
+  bean validation: [Bean_Validation_Cheat_Sheet]
+  hibernate validator: [Bean_Validation_Cheat_Sheet]
+  c++: [C-Based_Toolchain_Hardening_Cheat_Sheet]
+  gcc: [C-Based_Toolchain_Hardening_Cheat_Sheet]
+  clang: [C-Based_Toolchain_Hardening_Cheat_Sheet]
+  django rest framework: [Django_REST_Framework_Cheat_Sheet, Django_Security_Cheat_Sheet]
+  drf: [Django_REST_Framework_Cheat_Sheet, Django_Security_Cheat_Sheet]
+  django: [Django_Security_Cheat_Sheet, Django_REST_Framework_Cheat_Sheet]
+  .net: [DotNet_Security_Cheat_Sheet]
+  dotnet: [DotNet_Security_Cheat_Sheet]
+  asp.net: [DotNet_Security_Cheat_Sheet]
+  c#: [DotNet_Security_Cheat_Sheet]
+  fastapi: [FastAPI_Security_Cheat_Sheet]
+  java: [Java_Security_Cheat_Sheet, Injection_Prevention_in_Java_Cheat_Sheet, JAAS_Cheat_Sheet, Bean_Validation_Cheat_Sheet]
+  jaas: [JAAS_Cheat_Sheet]
+  javascript: [JavaScript_and_TypeScript_Security_Cheat_Sheet]
+  typescript: [JavaScript_and_TypeScript_Security_Cheat_Sheet]
+  laravel: [Laravel_Cheat_Sheet]
+  next.js: [Nextjs_Security_Cheat_Sheet, React_Security_Cheat_Sheet]
+  nextjs: [Nextjs_Security_Cheat_Sheet, React_Security_Cheat_Sheet]
+  node.js: [Nodejs_Security_Cheat_Sheet, NodeJS_Docker_Cheat_Sheet, NPM_Security_Cheat_Sheet]
+  nodejs: [Nodejs_Security_Cheat_Sheet, NodeJS_Docker_Cheat_Sheet, NPM_Security_Cheat_Sheet]
+  npm: [NPM_Security_Cheat_Sheet]
+  php: [PHP_Configuration_Cheat_Sheet, Laravel_Cheat_Sheet, Symfony_Cheat_Sheet]
+  react: [React_Security_Cheat_Sheet]
+  ruby on rails: [Ruby_on_Rails_Cheat_Sheet]
+  rails: [Ruby_on_Rails_Cheat_Sheet]
+  ruby: [Ruby_on_Rails_Cheat_Sheet]
+  symfony: [Symfony_Cheat_Sheet]

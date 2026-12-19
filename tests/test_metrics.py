@@ -1,11 +1,14 @@
-"""Ranking metrics against values worked out by hand (build-spec §7, M2: 3 toy rankings)."""
+"""Ranking metrics against values worked out by hand (build-spec §7, M2: 3 toy rankings each
+for RR, AP@10 and recall@budget; hidden relevant sections at a 25% and a 0% share)."""
 
 import pytest
 
 from securebot.eval.ranking_metrics import (
     average_precision_at_k,
+    hidden_relevant_sections,
     mean,
     rank_sections,
+    recall_at_budget,
     reciprocal_rank,
 )
 from securebot.types import Candidate, Chunk
@@ -73,3 +76,75 @@ def test_duplicate_sections_cannot_inflate_scores():
 def test_mean():
     assert mean([1.0, 0.5, 0.0]) == pytest.approx(0.5)
     assert mean([]) == 0.0
+
+
+# ---- recall@budget (design.md §9.2) ----------------------------------------------------
+
+# Toy 1: pool = 3 relevant sections, the context holds 2 of them -> 2/3.
+def test_recall_at_budget_two_of_three():
+    ctx = ["S#argon2id", "S#length", "S#salting"]
+    assert recall_at_budget(ctx, {"S#argon2id", "S#salting", "S#pepper"}) == pytest.approx(2 / 3)
+
+
+# Toy 2: every relevant section is in the context, plus noise -> 1.0 (noise is not punished).
+def test_recall_at_budget_all_found():
+    assert recall_at_budget(["A", "x", "B", "y"], {"A", "B"}) == pytest.approx(1.0)
+
+
+# Toy 3: none found -> 0; empty pool -> 0 (as for AP@10); duplicates count once.
+def test_recall_at_budget_edges():
+    assert recall_at_budget(["x", "y"], {"A"}) == 0.0
+    assert recall_at_budget(["A"], set()) == 0.0
+    assert recall_at_budget(["A", "A", "A"], {"A", "B"}) == pytest.approx(0.5)
+
+
+def test_recall_at_budget_reads_the_filled_context_end_to_end():
+    # a relevant section ranked too low to fit counts as missed, even though MRR is 1.0
+    parts = [chunk("c1", "S#a"), chunk("c2", "S#x"), chunk("c3", "S#b")]
+    ctx = [Candidate(c, {}) for c in parts[:2]]          # c3 did not fit the budget
+    rel = {"S#a", "S#b"}
+    assert reciprocal_rank(rank_sections(parts), rel) == 1.0
+    assert recall_at_budget(rank_sections(ctx), rel) == pytest.approx(0.5)
+
+
+# ---- hidden relevant sections ----------------------------------------------------------
+
+SPANS = {"S": [("S#length", 0, 700), ("S#argon2id", 700, 1000), ("S#other", 1000, 2000)]}
+
+
+def span_chunk(cid, start, end, *sections, sheet="S"):
+    return Chunk(chunk_id=cid, strategy="fixed", sheet_id=sheet, section_ids=list(sections),
+                 start_char=start, end_char=end, token_count=1, has_code=False, prefix="",
+                 text="x", parent_chunk_id=None)
+
+
+def test_hidden_finds_a_relevant_section_at_a_25_percent_share():
+    # chunk 400..800: 300 chars of length (75%) + 100 chars of argon2id (25%) -> counts only length
+    c = span_chunk("c1", 400, 800, "S#length")
+    assert hidden_relevant_sections([c], {"S#argon2id"}, SPANS) == {"S#argon2id"}
+
+
+def test_hidden_ignores_a_section_at_zero_share():
+    c = span_chunk("c1", 0, 700, "S#length")             # ends exactly where argon2id starts
+    assert hidden_relevant_sections([c], {"S#argon2id"}, SPANS) == set()
+
+
+def test_hidden_ignores_sections_that_are_counted_or_not_relevant():
+    c1 = span_chunk("c1", 400, 800, "S#length")
+    c2 = span_chunk("c2", 700, 1000, "S#argon2id")       # another chunk counts argon2id
+    assert hidden_relevant_sections([c1, c2], {"S#argon2id"}, SPANS) == set()
+    assert hidden_relevant_sections([c1], {"S#other"}, SPANS) == set()  # not overlapped
+    assert hidden_relevant_sections([c1], set(), SPANS) == set()
+
+
+def test_hidden_only_looks_at_the_chunk_s_own_sheet():
+    c = span_chunk("c1", 400, 800, "T#a", sheet="T")      # same offsets, different sheet
+    assert hidden_relevant_sections([c], {"S#argon2id"}, SPANS) == set()
+
+
+def test_counting_hidden_sections_shows_how_much_recall_would_rise():
+    c = span_chunk("c1", 400, 800, "S#length")
+    rel = {"S#argon2id", "S#other"}
+    hidden = hidden_relevant_sections([c], rel, SPANS)
+    assert recall_at_budget(c.section_ids, rel) == 0.0
+    assert recall_at_budget(set(c.section_ids) | hidden, rel) == pytest.approx(0.5)

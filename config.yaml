@@ -21,9 +21,11 @@ rerank:
 per_sheet_cap: null        # dropped (2026-12-19); keep null
 auto_framework_filter: true   # on by default; one run with it off (design §9.3)
 query_transform: none      # none | rewrite | expand | hyde
-context_token_budget: 2000
+context_token_budget: 4000   # tiktoken o200k_base; raised from 2000 on 2026-12-19 (design.md §6 step 8); fixed before any run
 refusal_threshold: null    # tuned on dev
 models:
   generator: gpt-6-luna
   embedding: BAAI/bge-base-en-v1.5   # local, 768 dims
   judge: gpt-6-luna   # same model as the generator
+prompts:                   # prompt file versions in prompts/ (a change = a new file, never an edit)
+  relevance_judge: relevance_judge_v1

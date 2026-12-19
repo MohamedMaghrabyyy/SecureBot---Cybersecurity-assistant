@@ -50,3 +50,12 @@ def test_upsert_is_idempotent_and_removes_stale_sections(conn):
     assert rows == [("T_Sheet#a", "T_Sheet#t"), ("T_Sheet#a1", "T_Sheet#a"), ("T_Sheet#t", None)]
     assert conn.execute(
         "SELECT commit_sha, word_count FROM sheets WHERE sheet_id = 'T_Sheet'").fetchone() == ("c2", 12)
+
+
+def test_section_spans_cover_every_section_without_overlap(conn):
+    spans = db.load_section_spans(conn)
+    n = conn.execute("SELECT count(*) FROM sections").fetchone()[0]
+    assert sum(len(v) for v in spans.values()) == n
+    for rows in spans.values():                         # sorted by start: no overlaps
+        for (_, _, end), (_, start, _) in zip(rows, rows[1:]):
+            assert end <= start

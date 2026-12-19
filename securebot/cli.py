@@ -138,22 +138,30 @@ def search(
     strategy: str = typer.Option("structure", help="fixed | overlap | structure | hier_child"),
     k: int = typer.Option(5, help="How many results"),
     tokenizer: str = typer.Option(None, help="Override bm25.tokenizer: plain | security"),
+    auto_filter: bool = typer.Option(None, "--auto-filter/--no-auto-filter",
+                                     help="Override auto_framework_filter"),
     config: Path = typer.Option(Path("config.yaml"), help="Config file"),
 ) -> None:
     """Keyword (BM25) search over saved chunks: a quick way to look at results by hand."""
     from securebot.index import db
+    from securebot.retrieve.filters import resolve_filters
     from securebot.retrieve.keyword import KeywordRetriever
 
     cfg = load_config(config)
     if tokenizer:
         cfg["bm25"]["tokenizer"] = tokenizer
+    if auto_filter is not None:
+        cfg["auto_framework_filter"] = auto_filter
     with db.connect() as conn:
         chunks = db.load_chunks(conn, strategy)
     if not chunks:
         typer.echo(f"no chunks for {strategy!r}: run `securebot index` first", err=True)
         raise typer.Exit(code=1)
     retriever = KeywordRetriever(chunks, cfg)
+    filters = resolve_filters(question, None, cfg)
     typer.echo(f"BM25 ({cfg['bm25']['tokenizer']} tokenizer) over {len(chunks)} {strategy} chunks")
-    for rank, (chunk, score) in enumerate(retriever.search(question, k), 1):
+    if filters:
+        typer.echo(f"auto-filter: framework sheets limited to {filters['allowed_framework_sheets']}")
+    for rank, (chunk, score) in enumerate(retriever.search(question, k, filters), 1):
         snippet = " ".join(chunk.text.split())[:110]
         typer.echo(f"{rank}. {score:6.2f}  {chunk.section_ids[0]}\n     {snippet}")

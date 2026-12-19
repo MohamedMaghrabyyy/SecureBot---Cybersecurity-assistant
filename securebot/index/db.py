@@ -8,7 +8,7 @@ from securebot.settings import database_url
 from securebot.types import Chunk, ParsedSheet
 
 __all__ = ["connect", "parent_ids", "upsert_sheets", "upsert_sections", "upsert_chunks",
-           "load_chunks"]
+           "load_chunks", "load_section_spans"]
 
 
 def connect() -> psycopg.Connection:
@@ -104,3 +104,13 @@ def load_chunks(conn: psycopg.Connection, strategy: str) -> list[Chunk]:
         (strategy,),
     ).fetchall()
     return [Chunk(*r) for r in rows]
+
+
+def load_section_spans(conn: psycopg.Connection) -> dict[str, list[tuple[str, int, int]]]:
+    """sheet_id -> [(section_id, start_char, end_char)] for every section (spans never overlap)."""
+    spans: dict[str, list[tuple[str, int, int]]] = {}
+    for sheet_id, sid, start, end in conn.execute(
+            "SELECT sheet_id, section_id, start_char, end_char FROM sections"
+            " ORDER BY sheet_id, start_char"):
+        spans.setdefault(sheet_id, []).append((sid, start, end))
+    return spans
