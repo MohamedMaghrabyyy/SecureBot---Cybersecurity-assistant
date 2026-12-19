@@ -69,7 +69,7 @@ class Retriever:
                                          tokenizer=self.cfg["bm25"]["tokenizer"])
         if self.dense is not None:
             lists["dense"] = self._search("dense", self.dense, question, k, resolved,
-                                          search="exact")
+                                          search=getattr(self.dense, "search_method", "exact"))
         if self.cfg["retriever"] != "hybrid":
             (name, hits), = lists.items()
             return [Candidate(chunk=c, scores={name: score, f"{name}_rank": rank})

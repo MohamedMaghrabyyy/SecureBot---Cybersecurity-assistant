@@ -86,3 +86,60 @@ def test_a_filter_that_keeps_nothing_returns_nothing_without_embedding(conn):
     r = DenseRetriever(conn.chunks, {"models": {"embedding": MODEL}}, emb, conn)
     assert r.search("q", 5, {"sheet_ids": ["No_Such_Sheet"]}) == []
     assert emb.questions == []
+
+
+# ---- search method switch: exact vs HNSW (step 2b) ---------------------------------------
+
+def test_unknown_methods_and_options_are_refused():
+    from securebot.retrieve.dense import set_hnsw_options
+    with pytest.raises(ValueError, match="dense.search"):
+        dense_search(None, unit(1.0), "structure", MODEL, 5, search="ann")
+    with pytest.raises(ValueError, match="prefix"):
+        dense_search(None, unit(1.0), "structure", MODEL, 5, with_prefix=True, search="hnsw")
+    with pytest.raises(ValueError, match="iterative_scan"):
+        set_hnsw_options(None, {"ef_search": 40, "iterative_scan": "sometimes"})
+    with pytest.raises(ValueError, match="dense.search"):
+        DenseRetriever([], {"models": {"embedding": MODEL}, "dense": {"search": "ann"}},
+                       FakeEmbedder(), None)
+
+
+def test_exact_search_never_uses_an_hnsw_index(conn):
+    from securebot.retrieve.dense import query_plan
+    for strategy in ("fixed", "overlap", "structure", "hier_child"):
+        assert "hnsw" not in query_plan(conn, strategy, "BAAI/bge-base-en-v1.5", "exact").lower()
+
+
+@pytest.fixture
+def hnsw_conn(conn):
+    """A temporary partial HNSW index over this test's rows (rolled back with them)."""
+    import psycopg
+    conn.execute("SET LOCAL lock_timeout = '5s'")
+    try:
+        conn.execute(f"CREATE INDEX test_hnsw_structure ON chunk_embeddings USING hnsw"
+                     f" (embedding vector_cosine_ops) WHERE model = '{MODEL}'"
+                     f" AND NOT with_prefix AND chunk_id LIKE 'structure-%'")
+    except psycopg.errors.LockNotAvailable:
+        pytest.skip("chunk_embeddings is busy (an embedding run is writing); try again later")
+    return conn
+
+
+def test_hnsw_query_uses_the_index_and_finds_the_same_neighbours(hnsw_conn):
+    from securebot.retrieve.dense import query_plan, set_hnsw_options
+    set_hnsw_options(hnsw_conn, {"ef_search": 40, "iterative_scan": "off"})
+    assert "test_hnsw_structure" in query_plan(hnsw_conn, "structure", MODEL, "hnsw")
+    exact = dense_search(hnsw_conn, unit(1.0, 0.0), "structure", MODEL, 5)
+    approx = dense_search(hnsw_conn, unit(1.0, 0.0), "structure", MODEL, 5, search="hnsw")
+    assert [c for c, _ in approx] == [c for c, _ in exact]     # 5 vectors: HNSW is exact here
+    assert [s for _, s in approx] == pytest.approx([s for _, s in exact], abs=1e-5)
+
+
+def test_hnsw_retriever_sets_its_options_and_checks_the_index(hnsw_conn):
+    cfg = {"models": {"embedding": MODEL},
+           "dense": {"search": "hnsw", "hnsw": {"ef_search": 64, "iterative_scan": "relaxed_order"}}}
+    r = DenseRetriever(hnsw_conn.chunks, cfg, FakeEmbedder(), hnsw_conn)
+    assert hnsw_conn.execute("SHOW hnsw.ef_search").fetchone()[0] == "64"
+    assert hnsw_conn.execute("SHOW hnsw.iterative_scan").fetchone()[0] == "relaxed_order"
+    assert len(r.search("q", 3)) == 3
+    cfg["models"]["embedding"] = "__no_index_model__"
+    with pytest.raises(RuntimeError, match="no HNSW index"):
+        DenseRetriever(hnsw_conn.chunks, cfg, FakeEmbedder(), hnsw_conn)

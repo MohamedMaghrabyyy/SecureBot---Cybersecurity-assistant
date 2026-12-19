@@ -1,0 +1,6 @@
+# Step 2b: dense with HNSW (pgvector defaults) on fixed, to compare with s2-fixed-dense (exact). Needs sql/003_hnsw_index.sql.
+run: {step: 2, mode: retrieval}
+chunking: fixed
+retriever: dense
+rerank: {enabled: false}
+dense: {search: hnsw}
