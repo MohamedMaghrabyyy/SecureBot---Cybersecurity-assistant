@@ -2,17 +2,24 @@ corpus:
   repo: OWASP/CheatSheetSeries
   commit: ad0e0e691f66a6cfb85f6146ce51174e770ceefc
 chunking: structure        # fixed | overlap | structure | hierarchical
-contextual_prefix: false
+chunk:                     # sizes in tokens of the embedding model's own tokenizer (models.embedding)
+  fixed: {size: 400}
+  overlap: {size: 400, overlap: 80}
+  structure: {max_tokens: 400}
+  hierarchical: {child_max: 150, parent_max: 1200}
+  table_max: 800           # C and D keep a table up to this size whole
+  min_section_share: 0.3   # a chunk maps to every section holding >= this share of its chars
+contextual_prefix: false   # experiment dropped (2026-12-19); keep false
 retriever: hybrid          # bm25 | dense | hybrid
-bm25: {k1: 1.2, b: 0.75, tokenizer: security}   # tokenizer: security | plain (chosen on dev)
+bm25: {k1: 1.2, b: 0.75, tokenizer: plain}   # tokenizer: plain | security (chosen on dev; a tie keeps plain)
 candidates_per_list: 50
 rrf_k: 60
 rerank:
   enabled: true
   model: cross-encoder/ms-marco-MiniLM-L-6-v2
   top_n: 30
-per_sheet_cap: null        # or 2
-auto_framework_filter: false
+per_sheet_cap: null        # dropped (2026-12-19); keep null
+auto_framework_filter: true   # on by default; one run with it off (design §9.3)
 query_transform: none      # none | rewrite | expand | hyde
 context_token_budget: 2000
 refusal_threshold: null    # tuned on dev

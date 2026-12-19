@@ -140,11 +140,29 @@ def _sections(text: str, sheet_id: str, starts: list[int]) -> list[Section]:
     return sections
 
 
-def _section_at(sections: list[Section], pos: int) -> Section:
+def section_at(sections: list[Section], pos: int) -> Section:
+    """The section whose span holds character `pos`."""
     for s in sections:
         if s.start_char <= pos < s.end_char:
             return s
+    if sections and pos == sections[-1].end_char:  # an end offset at the very end of the text
+        return sections[-1]
     raise ValueError(f"offset {pos} is outside every section")
+
+
+_section_at = section_at
+
+
+def parent_ids(sections: list[Section]) -> list[str | None]:
+    """For each section (in document order), the nearest earlier section with a lower level."""
+    stack: list[Section] = []
+    parents = []
+    for s in sections:
+        while stack and stack[-1].level >= s.level:
+            stack.pop()
+        parents.append(stack[-1].section_id if stack else None)
+        stack.append(s)
+    return parents
 
 
 def _blocks(text: str, sections: list[Section], starts: list[int]) -> list[Block]:

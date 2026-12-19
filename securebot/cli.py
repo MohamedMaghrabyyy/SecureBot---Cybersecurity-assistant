@@ -94,3 +94,39 @@ def eval_upload(
         typer.echo(str(e), err=True)
         raise typer.Exit(code=1)
     typer.echo(f"uploaded {len(rows)} items to LangFuse dataset {name!r}")
+
+
+@app.command()
+def index(
+    strategy: str = typer.Option("all", help="fixed | overlap | structure | hierarchical | all"),
+    config: Path = typer.Option(Path("config.yaml"), help="Config file"),
+) -> None:
+    """Chunk every sheet with one or all strategies and save the chunks to Postgres.
+    (Embedding the chunks is added in M3.)"""
+    import statistics
+
+    from securebot.chunking.base import DB_STRATEGIES, STRATEGIES, chunk_sheets, get_chunker
+    from securebot.chunking.tokens import HFTokenCounter
+    from securebot.index import db
+    from securebot.ingest.manifest import sheet_paths
+    from securebot.ingest.parser import parse_sheet
+
+    cfg = load_config(config)
+    names = list(STRATEGIES) if strategy == "all" else [strategy]
+    if any(n not in STRATEGIES for n in names):
+        raise typer.BadParameter(f"--strategy must be one of {STRATEGIES} or all")
+    commit = cfg["corpus"]["commit"]
+    sheets = [parse_sheet(p, commit) for p in sheet_paths(CORPUS_DIR)]
+    if not sheets:
+        typer.echo("no sheets found: run `securebot ingest` first", err=True)
+        raise typer.Exit(code=1)
+    counter = HFTokenCounter(cfg["models"]["embedding"])
+    for name in names:
+        chunks = chunk_sheets(get_chunker(name, cfg, counter), sheets)
+        with db.connect() as conn:
+            result = db.upsert_chunks(conn, chunks, DB_STRATEGIES[name])
+        for kind in DB_STRATEGIES[name]:
+            sizes = [c.token_count for c in chunks if c.strategy == kind]
+            typer.echo(f"{kind:12} {len(sizes):5} chunks | median {statistics.median(sizes):5.0f} "
+                       f"| max {max(sizes):5} tokens")
+        typer.echo(f"{'':12} saved: {result}")

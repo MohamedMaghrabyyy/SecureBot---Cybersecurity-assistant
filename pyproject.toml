@@ -28,6 +28,7 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = ["slow: runs the chunkers over the whole corpus (a few minutes); skip with -m 'not slow'"]
 
 [project.scripts]
 securebot = "securebot.cli:app"

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) and M1 (eval set checks, `securebot eval validate`) are done (2026-12-19). Next is M2. **Gate before the first eval run in M2:** the user reviews all 65 eval rows (fixes go to new `*_v2.jsonl` files; d014 is the weakest unanswerable row), then `securebot eval upload --set test` and `--set dev`. Don't record any eval run before that.
+SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) and M1 (eval set checks, `securebot eval validate`) are done (2026-12-19). Next is M2. **Gate before the first eval run in M2:** the user reviews all 65 eval rows (fixes go to new `*_v2.jsonl` files; d014 is the weakest unanswerable row), then `securebot eval upload --set test` and `--set dev`. Don't record any eval run before that. Pending decision: replace d014 (WPA3, partly answerable from the Drone sheet) in a new `data/dev_v2.jsonl` under a new id (`d016`, so judge-cache keys never mix); candidate: "How do I enable RPKI route origin validation on my BGP routers?" (RPKI and BGP appear in no sheet).
 
 Two local planning documents drive everything (both in `docs/`, which is git-ignored and must never be committed):
 
@@ -44,7 +44,7 @@ uv run pytest tests/test_bm25_vs_rank_bm25.py            # single test file
 
 Offline: pinned clone of `OWASP/CheatSheetSeries` (commit `ad0e0e691f66a6cfb85f6146ce51174e770ceefc`, 144 sheets) → parser builds a section tree with char offsets into the cleaned text and stable `section_id = <sheet_id>#<anchor>` → one of four chunkers (`fixed`, `overlap`, `structure`, `hierarchical`) → Postgres (`sheets`, `sections`, `chunks`, `chunk_embeddings`, `eval_runs`).
 
-Online `/ask`: query transform (`none|rewrite|expand|hyde`) → BM25 + dense top 50 per query string → RRF (k=60) top 30 → cross-encoder rerank on the **original** question → optional per-sheet cap → hierarchical parent expansion (D only) → fill 2,000-token context numbered `[1]..[n]` → LLM → citation and code post-checks.
+Online `/ask`: query transform (`none|rewrite|expand|hyde`) → BM25 + dense top 50 per query string → RRF (k=60) top 30 → cross-encoder rerank on the **original** question → hierarchical parent expansion (D only) → fill 2,000-token context numbered `[1]..[n]` → LLM → citation and code post-checks.
 
 Modules communicate only through the frozen dataclasses and functions in build-spec.md §3. Every stage is a config switch, so each ablation row is one file in `configs/`.
 
@@ -52,12 +52,14 @@ Modules communicate only through the frozen dataclasses and functions in build-s
 
 - **Slug rule:** `ingest/slugs.py` must reproduce build-spec.md §4 byte for byte (repeats get `_1`, `_2`; headings are `#`–`####` outside CommonMark code blocks, so inline ` ```x``` ` on one line is not a fence; the H1 is a section too and owns any text before the first `##`). The test set's `seed_sections` depend on it; M0 expects exactly 3,355 sections (the docs first said 3,349, from a naive fence reader).
 - **Chunkers C and D:** never split a code block; keep the sentence introducing a code block with it; tables ≤ 800 tokens stay whole, longer ones split by rows with the header repeated; children ≤ 150 tokens, parents ≤ 1,200.
-- Contextual prefix is its own column and applies to all four strategies.
+- Chunk sizes are counted with the embedding model's tokenizer (bge, `chunking/tokens.py`), never tiktoken; tiktoken is only for the generation budget. Sizes live under `chunk:` in `config.yaml`. Chunk IDs are `<strategy>-NNNNNN`. A chunk with no section at ≥ 30% maps to its largest-share section. Only searchable chunks get embeddings (not `hier_parent`).
+- The `prefix` column is filled for every chunk, but the contextual-prefix experiment and the per-sheet cap were dropped (2026-12-19): nothing prepends the prefix, `per_sheet_cap` stays null. The framework auto-filter is on by default.
+- **Experiment plan** (design.md §9.3): tokenizer → BM25 ×4 chunkings → dense ×4 → hybrid ×4 (picks the chunking) → + reranker → auto-filter off → transforms → end to end. Every choice is made on **dev**; **test** only reports.
 - Metrics are computed on **section-level** ranked lists (a chunk maps to every section holding ≥ 30% of its chars; dedupe by first occurrence). MAP uses pooled relevance across all runs, so earlier runs get re-scored at the end of each stage.
 - Embeddings are normalized; queries get the bge instruction prefix, chunks and HyDE passages don't. Exact pgvector search, no ANN index.
 - The model cites numbers only; code maps `[n]` to chunk/section/URL. Drop out-of-range markers (`bad_citation`); remove code not found verbatim (whitespace-normalized) in a cited chunk (`code_violation`).
-- Exact refusal string: `The OWASP Cheat Sheets don't cover this question.` Two gates: rerank score below τ (no LLM call) or the model returning that string. τ, the cap and prompts are tuned on the dev set only.
-- BM25 tokenizer is a config switch (`bm25.tokenizer: security | plain`, decided 2026-12-19). Compare them on the **dev** set before the stage-1 runs, keep the winner (ties keep `security`), report both on test. The tokenizer affects BM25 only: not chunk boundaries (tiktoken) and not embeddings (the bge model's own tokenizer).
+- Exact refusal string: `The OWASP Cheat Sheets don't cover this question.` Two gates: rerank score below τ (no LLM call) or the model returning that string. τ and prompts are tuned on the dev set only.
+- BM25 tokenizer is a config switch (`bm25.tokenizer: security | plain`, decided 2026-12-19). Compare them on the **dev** set before the stage-1 runs, keep the winner (ties keep `plain`), report both on test. `security` emits the whole term plus its parts for `-`, `.` and `_`. The tokenizer affects BM25 only: not chunk boundaries and not embeddings (both use the bge model's own tokenizer).
 - HyDE passages feed dense only; BM25 keeps the original question; HyDE text never reaches the user or the answer context.
 - LLM calls use `gpt-6-luna` at its default temperature (it rejects `temperature=0`; decided 2026-12-18 to keep Luna rather than force 0). Repeatability comes from the cache: every call is cached (transforms by mode + prompt version + model + question; relevance labels by question ID + chunk text hash). Don't send a `temperature` parameter.
 - Datasets are frozen: changes mean new files (`test_v2.jsonl`) and new LangFuse dataset names.

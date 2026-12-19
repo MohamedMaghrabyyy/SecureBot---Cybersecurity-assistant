@@ -3,24 +3,15 @@ the caller owns the transaction."""
 
 import psycopg
 
+from securebot.ingest.parser import parent_ids
 from securebot.settings import database_url
-from securebot.types import ParsedSheet, Section
+from securebot.types import Chunk, ParsedSheet
+
+__all__ = ["connect", "parent_ids", "upsert_sheets", "upsert_sections", "upsert_chunks"]
 
 
 def connect() -> psycopg.Connection:
     return psycopg.connect(database_url())
-
-
-def parent_ids(sections: list[Section]) -> list[str | None]:
-    """For each section (in document order), the nearest earlier section with a lower level."""
-    stack: list[Section] = []
-    parents = []
-    for s in sections:
-        while stack and stack[-1].level >= s.level:
-            stack.pop()
-        parents.append(stack[-1].section_id if stack else None)
-        stack.append(s)
-    return parents
 
 
 def upsert_sheets(conn: psycopg.Connection, sheets: list[ParsedSheet], commit: str,
@@ -65,3 +56,37 @@ def upsert_sections(conn: psycopg.Connection, sheets: list[ParsedSheet]) -> None
             """,
             rows,
         )
+
+
+def upsert_chunks(conn: psycopg.Connection, chunks: list[Chunk], strategies: list[str]) -> dict:
+    """Replace the chunks of `strategies` with `chunks`.
+
+    Chunk IDs are deterministic, so unchanged chunks keep their rows and embeddings. A chunk
+    whose text changed loses its embeddings (they would be stale); vanished chunks are deleted.
+    """
+    new = {c.chunk_id: c for c in chunks}
+    with conn.cursor() as cur:
+        cur.execute("SELECT chunk_id, text FROM chunks WHERE strategy = ANY(%s)", (strategies,))
+        old = dict(cur.fetchall())
+        stale = [cid for cid in old if cid not in new or old[cid] != new[cid].text]
+        if stale:
+            cur.execute("DELETE FROM chunk_embeddings WHERE chunk_id = ANY(%s)", (stale,))
+        gone = [cid for cid in old if cid not in new]
+        if gone:
+            cur.execute("DELETE FROM chunks WHERE chunk_id = ANY(%s)", (gone,))
+        cur.executemany(
+            """
+            INSERT INTO chunks (chunk_id, strategy, sheet_id, section_ids, parent_chunk_id,
+                                start_char, end_char, token_count, has_code, prefix, text)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (chunk_id) DO UPDATE SET
+              strategy = EXCLUDED.strategy, sheet_id = EXCLUDED.sheet_id,
+              section_ids = EXCLUDED.section_ids, parent_chunk_id = EXCLUDED.parent_chunk_id,
+              start_char = EXCLUDED.start_char, end_char = EXCLUDED.end_char,
+              token_count = EXCLUDED.token_count, has_code = EXCLUDED.has_code,
+              prefix = EXCLUDED.prefix, text = EXCLUDED.text
+            """,
+            [(c.chunk_id, c.strategy, c.sheet_id, c.section_ids, c.parent_chunk_id, c.start_char,
+              c.end_char, c.token_count, c.has_code, c.prefix, c.text) for c in chunks],
+        )
+    return {"written": len(chunks), "deleted": len(gone), "embeddings_dropped": len(stale)}
