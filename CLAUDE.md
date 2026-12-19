@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) is in progress: config, corpus checkout and parser exist.
+SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) is done (2026-12-19): `securebot ingest` loads 144 sheets and 3,355 sections into Postgres. Next is M1 (eval sets).
 
 Two local planning documents drive everything (both in `docs/`, which is git-ignored and must never be committed):
 
