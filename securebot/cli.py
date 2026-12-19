@@ -193,6 +193,62 @@ def eval_rescore(
                        f"MAP@10 {m['map@10']:.3f} | seed recall {m['seed_recall']:.3f}")
 
 
+@eval_app.command("ann-check")
+def eval_ann_check(
+    set_name: str = typer.Option(..., "--set", help="Eval set: data/<set>.jsonl"),
+    chunking: str = typer.Option("all", help="fixed | overlap | structure | hierarchical | all"),
+    ef_search: list[int] = typer.Option(None, help="HNSW ef_search values (default: config)"),
+    iterative_scan: list[str] = typer.Option(None, help="iterative_scan values (default: config)"),
+    config: Path = typer.Option(Path("config.yaml"), help="Config file"),
+) -> None:
+    """Step 2b: compare HNSW with exact dense search (top-k overlap, rows, latency). No LLM.
+    Writes results/<set>/s2b-ann-check.json. Needs sql/003_hnsw_index.sql."""
+    import json
+
+    from securebot.eval.ann_check import ann_check
+    from securebot.eval.validate_testset import load_rows
+    from securebot.index import db
+    from securebot.index.embed import Embedder
+    from securebot.retrieve.dense import query_plan
+    from securebot.retrieve.pipeline import SEARCH_STRATEGY
+
+    cfg = load_config(config)
+    names = list(SEARCH_STRATEGY) if chunking == "all" else [chunking]
+    model = cfg["models"]["embedding"]
+    sweep = cfg["dense"]["ann_check"]
+    settings = [{"ef_search": e, "iterative_scan": i} for e in (ef_search or sweep["ef_search"])
+                for i in (iterative_scan or sweep["iterative_scan"])]
+    with db.connect() as conn:
+        counts = db.count_embeddings(conn, model)
+        chunks = {}
+        for name in names:
+            kind = SEARCH_STRATEGY[name]
+            n, e = counts.get(kind, (0, 0))
+            if n == 0 or e != n:
+                typer.echo(f"{kind}: {e} of {n} chunks embedded; run `securebot index` first", err=True)
+                raise typer.Exit(code=1)
+            conn.execute("SET enable_seqscan = off")
+            if "hnsw_" not in query_plan(conn, kind, model, "hnsw"):
+                typer.echo(f"{kind}: no HNSW index; apply sql/003_hnsw_index.sql", err=True)
+                raise typer.Exit(code=1)
+            chunks[kind] = db.load_chunks(conn, kind)
+        rows = load_rows(set_name)
+        result = ann_check(conn, Embedder(cfg).embed_query, rows, chunks, model, settings,
+                           cfg["candidates_per_list"], cfg)
+        conn.rollback()  # read-only: nothing to keep
+    out = Path("results") / set_name / "s2b-ann-check.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"dataset": set_name, "model": model, **result}, indent=2) + "\n",
+                   encoding="utf-8")
+    typer.echo(f"{'strategy':11} {'setting':40} {'filter':12} {'overlap@k':>9} {'min':>5} "
+               f"{'short':>5} {'exact ms':>8} {'hnsw ms':>8}")
+    for g in result["summary"]:
+        typer.echo(f"{g['strategy']:11} {g['setting']:40} {g['filter']:12} {g['overlap@k']:9.3f} "
+                   f"{g['min_overlap@k']:5.2f} {g['short_results']:5} {g['exact_ms_mean']:8.1f} "
+                   f"{g['hnsw_ms_mean']:8.1f}")
+    typer.echo(f"saved {out}")
+
+
 @eval_app.command("publish")
 def eval_publish(
     results: list[Path] = typer.Argument(..., help="results/<set>/*.json files to publish"),
