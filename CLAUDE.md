@@ -27,7 +27,7 @@ Where they disagree, the design wins; raise the conflict instead of resolving it
 
 ## Environment and commands
 
-Working now: `docker compose up -d`, `securebot ingest` (installed into `.venv` by `uv sync` via `[project.scripts]`), `securebot eval validate`, `securebot eval upload --set test|dev`, `uv run pytest`. The rest below is planned.
+Working now: `docker compose up -d`, `securebot ingest` (installed into `.venv` by `uv sync` via `[project.scripts]`), `securebot eval validate`, `securebot eval upload --set test|dev`, `securebot index --strategy all` (chunking only; embeddings come in M3), `securebot search "<question>" [--strategy structure] [--tokenizer plain|security]` (BM25, for looking at results by hand), `uv run pytest` (`-m "not slow"` skips the ~5-minute whole-corpus chunk checks). The rest below is planned.
 
 Python 3.12 managed with `uv` (`uv.lock` pinned at M0). Postgres 16 + pgvector via `docker compose up -d` (`pgvector/pgvector:pg16`; `sql/001_schema.sql` runs on first start). Secrets go in `.env` (git-ignored; `.env.example` committed): `OPENAI_API_KEY`, `DATABASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `HF_HOME`. `securebot ingest` clones the corpus into `corpus/` (git-ignored).
 

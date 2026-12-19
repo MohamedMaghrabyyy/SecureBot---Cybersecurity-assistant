@@ -7,7 +7,8 @@ from securebot.ingest.parser import parent_ids
 from securebot.settings import database_url
 from securebot.types import Chunk, ParsedSheet
 
-__all__ = ["connect", "parent_ids", "upsert_sheets", "upsert_sections", "upsert_chunks"]
+__all__ = ["connect", "parent_ids", "upsert_sheets", "upsert_sections", "upsert_chunks",
+           "load_chunks"]
 
 
 def connect() -> psycopg.Connection:
@@ -90,3 +91,16 @@ def upsert_chunks(conn: psycopg.Connection, chunks: list[Chunk], strategies: lis
               c.end_char, c.token_count, c.has_code, c.prefix, c.text) for c in chunks],
         )
     return {"written": len(chunks), "deleted": len(gone), "embeddings_dropped": len(stale)}
+
+
+def load_chunks(conn: psycopg.Connection, strategy: str) -> list[Chunk]:
+    """All chunks of one DB strategy ('fixed', 'structure', 'hier_child', ...), in ID order."""
+    rows = conn.execute(
+        """
+        SELECT chunk_id, strategy, sheet_id, section_ids, start_char, end_char, token_count,
+               has_code, prefix, text, parent_chunk_id
+        FROM chunks WHERE strategy = %s ORDER BY chunk_id
+        """,
+        (strategy,),
+    ).fetchall()
+    return [Chunk(*r) for r in rows]
