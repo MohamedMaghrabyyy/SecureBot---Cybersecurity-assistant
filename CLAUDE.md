@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) is done (2026-12-19): `securebot ingest` loads 144 sheets and 3,355 sections into Postgres. Next is M1 (eval sets).
+SecureBot is a RAG assistant that answers web-app security questions from the OWASP Cheat Sheet Series, citing a sheet and section for every claim. M0 (ingestion) and M1 (eval set checks, `securebot eval validate`) are done (2026-12-19). Next is M2. **Gate before the first eval run in M2:** the user reviews all 65 eval rows (fixes go to new `*_v2.jsonl` files; d014 is the weakest unanswerable row), then `securebot eval upload --set test` and `--set dev`. Don't record any eval run before that.
 
 Two local planning documents drive everything (both in `docs/`, which is git-ignored and must never be committed):
 
@@ -27,7 +27,7 @@ Where they disagree, the design wins; raise the conflict instead of resolving it
 
 ## Environment and commands
 
-Working now: `docker compose up -d`, `securebot ingest` (installed into `.venv` by `uv sync` via `[project.scripts]`), `uv run pytest`. The rest below is planned.
+Working now: `docker compose up -d`, `securebot ingest` (installed into `.venv` by `uv sync` via `[project.scripts]`), `securebot eval validate`, `securebot eval upload --set test|dev`, `uv run pytest`. The rest below is planned.
 
 Python 3.12 managed with `uv` (`uv.lock` pinned at M0). Postgres 16 + pgvector via `docker compose up -d` (`pgvector/pgvector:pg16`; `sql/001_schema.sql` runs on first start). Secrets go in `.env` (git-ignored; `.env.example` committed): `OPENAI_API_KEY`, `DATABASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `HF_HOME`. `securebot ingest` clones the corpus into `corpus/` (git-ignored).
 
