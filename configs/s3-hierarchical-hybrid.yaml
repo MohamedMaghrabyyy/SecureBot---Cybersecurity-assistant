@@ -1,0 +1,5 @@
+# Step 3: hybrid (BM25 + dense, RRF k=60, top 30) on hierarchical (design.md §9.3). Picks the chunking.
+run: {step: 3, mode: retrieval}
+chunking: hierarchical
+retriever: hybrid
+rerank: {enabled: false}

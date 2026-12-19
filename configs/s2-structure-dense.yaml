@@ -1,0 +1,5 @@
+# Step 2: dense (exact kNN) on structure (design.md §9.3). Reported only.
+run: {step: 2, mode: retrieval}
+chunking: structure
+retriever: dense
+rerank: {enabled: false}

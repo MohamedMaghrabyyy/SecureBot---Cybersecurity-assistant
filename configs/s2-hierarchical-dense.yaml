@@ -1,0 +1,5 @@
+# Step 2: dense (exact kNN) on hierarchical (design.md §9.3). Reported only.
+run: {step: 2, mode: retrieval}
+chunking: hierarchical
+retriever: dense
+rerank: {enabled: false}

@@ -1,8 +1,9 @@
 """The retrieval pipeline (design.md §6), as far as it is built.
 
-Built: `retriever: bm25` (M2) and `retriever: dense` (M3, exact kNN in pgvector); no
-reranker, no query transform. Hybrid, the reranker and the transforms arrive in M3-M5;
-asking for them now raises instead of quietly running something else.
+Built: `retriever: bm25` (M2), `dense` (M3, exact kNN in pgvector) and `hybrid` (M3: both
+lists fused with RRF, top `fusion_top_n` kept); no reranker, no query transform. The reranker
+and the transforms arrive in M4-M5; asking for them now raises instead of quietly running
+something else.
 
 Ranked results are hierarchical *children* for chunking D; context assembly turns them into
 parents (`self.parents`).
@@ -12,6 +13,7 @@ from securebot import tracing
 from securebot.index import db
 from securebot.retrieve.dense import DenseRetriever
 from securebot.retrieve.filters import resolve_filters
+from securebot.retrieve.fusion import rrf
 from securebot.retrieve.keyword import KeywordRetriever
 from securebot.types import Candidate, Chunk
 
@@ -24,16 +26,17 @@ class Retriever:
                  dense=None):
         """`dense` searches embeddings (a DenseRetriever; a fake in tests); required for
         `retriever: dense`."""
-        if cfg["retriever"] not in ("bm25", "dense"):
-            raise NotImplementedError(f"retriever {cfg['retriever']!r} arrives later in M3")
+        if cfg["retriever"] not in ("bm25", "dense", "hybrid"):
+            raise ValueError(f"unknown retriever {cfg['retriever']!r}")
         if cfg["rerank"]["enabled"]:
             raise NotImplementedError("the reranker arrives in M4; set rerank.enabled: false")
         if cfg["query_transform"] != "none":
             raise NotImplementedError("query transforms arrive in M5; set query_transform: none")
-        if cfg["retriever"] == "dense" and dense is None:
-            raise ValueError("retriever: dense needs a dense searcher (use Retriever.from_db)")
+        if cfg["retriever"] in ("dense", "hybrid") and dense is None:
+            raise ValueError(f"retriever: {cfg['retriever']} needs a dense searcher"
+                             " (use Retriever.from_db)")
         self.cfg = cfg
-        self.keyword = KeywordRetriever(chunks, cfg) if cfg["retriever"] == "bm25" else None
+        self.keyword = KeywordRetriever(chunks, cfg) if cfg["retriever"] != "dense" else None
         self.dense = dense
         self.parents = {p.chunk_id: p for p in parents or []}
 
@@ -45,7 +48,7 @@ class Retriever:
             raise RuntimeError(f"no chunks for {chunking!r}: run `securebot index` first")
         parents = db.load_chunks(conn, "hier_parent") if chunking == "hierarchical" else None
         dense = None
-        if cfg["retriever"] == "dense":
+        if cfg["retriever"] in ("dense", "hybrid"):
             from securebot.index.embed import Embedder
             kind = SEARCH_STRATEGY[chunking]
             n, embedded = db.count_embeddings(conn, cfg["models"]["embedding"]).get(kind, (0, 0))
@@ -56,17 +59,40 @@ class Retriever:
         return cls(cfg, chunks, parents, dense)
 
     def retrieve(self, question: str, filters: dict | None = None) -> list[Candidate]:
-        """Ranked candidates, best first, at most candidates_per_list. The auto-filter is
-        added here (resolve_filters is idempotent, so passing resolved filters is fine)."""
+        """Ranked candidates, best first: at most candidates_per_list for one retriever,
+        fusion_top_n for hybrid. The auto-filter is added here (resolve_filters is idempotent, so passing resolved filters is fine)."""
         k = self.cfg["candidates_per_list"]
         resolved = resolve_filters(question, filters, self.cfg)
-        if self.cfg["retriever"] == "dense":
-            name, attrs, searcher = "dense", {"search": "exact"}, self.dense
-        else:
-            name, attrs = "bm25", {"tokenizer": self.cfg["bm25"]["tokenizer"]}
-            searcher = self.keyword
-        with tracing.span(name, k=k, filters=resolved, **attrs) as s:
-            hits = searcher.search(question, k, resolved)
+        lists = {}
+        if self.keyword is not None:
+            lists["bm25"] = self._search("bm25", self.keyword, question, k, resolved,
+                                         tokenizer=self.cfg["bm25"]["tokenizer"])
+        if self.dense is not None:
+            lists["dense"] = self._search("dense", self.dense, question, k, resolved,
+                                          search="exact")
+        if self.cfg["retriever"] != "hybrid":
+            (name, hits), = lists.items()
+            return [Candidate(chunk=c, scores={name: score, f"{name}_rank": rank})
+                    for rank, (c, score) in enumerate(hits, 1)]
+        return self._fuse(lists)
+
+    def _search(self, name: str, searcher, question: str, k: int, filters, **attrs):
+        with tracing.span(name, k=k, filters=filters, **attrs) as s:
+            hits = searcher.search(question, k, filters)
             s.update(output=[[c.chunk_id, round(score, 4)] for c, score in hits])
-        return [Candidate(chunk=c, scores={name: score, f"{name}_rank": rank})
-                for rank, (c, score) in enumerate(hits, 1)]
+        return hits
+
+    def _fuse(self, lists: dict) -> list[Candidate]:
+        """RRF over the BM25 and dense lists; each candidate keeps its per-list scores."""
+        top_n, rrf_k = self.cfg["fusion_top_n"], self.cfg["rrf_k"]
+        scores: dict[str, dict] = {}
+        chunks: dict[str, Chunk] = {}
+        for name, hits in lists.items():
+            for rank, (c, score) in enumerate(hits, 1):
+                chunks[c.chunk_id] = c
+                scores.setdefault(c.chunk_id, {}).update({name: score, f"{name}_rank": rank})
+        with tracing.span("fusion", method="rrf", k=rrf_k, top_n=top_n) as s:
+            fused = rrf([[c.chunk_id for c, _ in hits] for hits in lists.values()], rrf_k)[:top_n]
+            s.update(output=[[cid, round(score, 5)] for cid, score in fused])
+        return [Candidate(chunk=chunks[cid], scores={**scores[cid], "rrf": score, "rrf_rank": rank})
+                for rank, (cid, score) in enumerate(fused, 1)]

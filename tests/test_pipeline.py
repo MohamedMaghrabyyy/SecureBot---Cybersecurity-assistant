@@ -1,4 +1,4 @@
-"""Retrieval pipeline: BM25 (M2) and dense (M3, with a fake dense searcher)."""
+"""Retrieval pipeline: BM25 (M2), dense and hybrid (M3, with a fake dense searcher)."""
 
 import pytest
 
@@ -20,7 +20,7 @@ CHUNKS = [chunk("g", "Cross-Site_Request_Forgery_Prevention_Cheat_Sheet", "csrf 
 def cfg(**over):
     c = {"retriever": "bm25", "rerank": {"enabled": False}, "query_transform": "none",
          "candidates_per_list": 50, "auto_framework_filter": True,
-         "bm25": {"k1": 1.2, "b": 0.75, "tokenizer": "plain"}}
+         "bm25": {"k1": 1.2, "b": 0.75, "tokenizer": "plain"}, "rrf_k": 60, "fusion_top_n": 30}
     c.update(over)
     return c
 
@@ -44,7 +44,6 @@ def test_auto_filter_applies_inside_retrieve():
 
 
 @pytest.mark.parametrize("over,msg", [
-    ({"retriever": "hybrid"}, "M3"),
     ({"retriever": "dense", "rerank": {"enabled": True}}, "M4"),
     ({"rerank": {"enabled": True}}, "M4"),
     ({"query_transform": "hyde"}, "M5"),
@@ -78,6 +77,35 @@ def test_dense_ranks_are_recorded_and_the_auto_filter_is_passed():
     assert "Django_Security_Cheat_Sheet" in dense.filters[0]["allowed_framework_sheets"]
 
 
-def test_dense_without_a_searcher_is_refused():
+@pytest.mark.parametrize("retriever", ["dense", "hybrid"])
+def test_dense_and_hybrid_without_a_searcher_are_refused(retriever):
     with pytest.raises(ValueError, match="dense searcher"):
-        Retriever(cfg(retriever="dense"), CHUNKS)
+        Retriever(cfg(retriever=retriever), CHUNKS)
+
+
+class ReversedDense(FakeDense):
+    """Ranks the chunks in the opposite order to BM25, so fusion has something to do."""
+    def search(self, question, k, filters=None):
+        return list(reversed(super().search(question, k, filters)))
+
+
+def test_hybrid_fuses_both_lists_with_rrf():
+    dense = ReversedDense(CHUNKS)
+    r = Retriever(cfg(retriever="hybrid", auto_framework_filter=False), CHUNKS, dense=dense)
+    cands = r.retrieve("csrf token")
+    bm25 = [c.chunk.chunk_id for c in Retriever(cfg(auto_framework_filter=False), CHUNKS)
+            .retrieve("csrf token")]
+    assert {c.chunk.chunk_id for c in cands} == set(bm25)
+    for c in cands:                               # each candidate keeps both ranks
+        s = c.scores
+        assert s["rrf"] == pytest.approx(1 / (60 + s["bm25_rank"]) + 1 / (60 + s["dense_rank"]))
+    assert [c.scores["rrf_rank"] for c in cands] == [1, 2, 3]
+    assert all(a.scores["rrf"] >= b.scores["rrf"] for a, b in zip(cands, cands[1:]))
+
+
+def test_hybrid_keeps_fusion_top_n_and_passes_filters_to_both():
+    dense = FakeDense(CHUNKS)
+    cands = Retriever(cfg(retriever="hybrid", fusion_top_n=1), CHUNKS, dense=dense) \
+        .retrieve("csrf token in Django")
+    assert len(cands) == 1 and cands[0].chunk.chunk_id in {"g", "dj"}
+    assert "allowed_framework_sheets" in dense.filters[0]
