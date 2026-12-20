@@ -2,7 +2,7 @@
 
 from securebot.index.bm25 import BM25
 from securebot.index.tokenizer import get_tokenizer
-from securebot.retrieve.filters import chunk_mask
+from securebot.retrieve.filters import keep_allowed
 from securebot.types import Chunk
 
 
@@ -16,8 +16,7 @@ class KeywordRetriever:
 
     def search(self, question: str, k: int,
                filters: dict | None = None) -> list[tuple[Chunk, float]]:
-        """Top k chunks for the question. `filters` are already resolved (resolve_filters),
-        so the auto-filter is applied by the caller, not here."""
-        mask = chunk_mask(self.chunks, filters)
-        hits = self.bm25.search(self.tokenize(question), k, mask=mask)
-        return [(self.chunks[i], s) for i, s in hits]
+        """The top k chunks, minus those the filters forbid (search, then cut: at most k).
+        `filters` are already resolved (resolve_filters) by the caller."""
+        hits = self.bm25.search(self.tokenize(question), k)
+        return keep_allowed([(self.chunks[i], s) for i, s in hits], filters)

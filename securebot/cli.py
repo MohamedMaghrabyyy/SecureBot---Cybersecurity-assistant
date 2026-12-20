@@ -198,7 +198,6 @@ def eval_ann_check(
     set_name: str = typer.Option(..., "--set", help="Eval set: data/<set>.jsonl"),
     chunking: str = typer.Option("all", help="fixed | overlap | structure | hierarchical | all"),
     ef_search: list[int] = typer.Option(None, help="HNSW ef_search values (default: config)"),
-    iterative_scan: list[str] = typer.Option(None, help="iterative_scan values (default: config)"),
     config: Path = typer.Option(Path("config.yaml"), help="Config file"),
 ) -> None:
     """Step 2b: compare HNSW with exact dense search (top-k overlap, rows, latency). No LLM.
@@ -216,8 +215,7 @@ def eval_ann_check(
     names = list(SEARCH_STRATEGY) if chunking == "all" else [chunking]
     model = cfg["models"]["embedding"]
     sweep = cfg["dense"]["ann_check"]
-    settings = [{"ef_search": e, "iterative_scan": i} for e in (ef_search or sweep["ef_search"])
-                for i in (iterative_scan or sweep["iterative_scan"])]
+    settings = [{"ef_search": e} for e in (ef_search or sweep["ef_search"])]
     with db.connect() as conn:
         counts = db.count_embeddings(conn, model)
         chunks = {}
@@ -240,10 +238,10 @@ def eval_ann_check(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"dataset": set_name, "model": model, **result}, indent=2) + "\n",
                    encoding="utf-8")
-    typer.echo(f"{'strategy':11} {'setting':40} {'filter':12} {'overlap@k':>9} {'min':>5} "
+    typer.echo(f"{'strategy':11} {'setting':14} {'filter':12} {'overlap@k':>9} {'min':>5} "
                f"{'short':>5} {'exact ms':>8} {'hnsw ms':>8}")
     for g in result["summary"]:
-        typer.echo(f"{g['strategy']:11} {g['setting']:40} {g['filter']:12} {g['overlap@k']:9.3f} "
+        typer.echo(f"{g['strategy']:11} {g['setting']:14} {g['filter']:12} {g['overlap@k']:9.3f} "
                    f"{g['min_overlap@k']:5.2f} {g['short_results']:5} {g['exact_ms_mean']:8.1f} "
                    f"{g['hnsw_ms_mean']:8.1f}")
     typer.echo(f"saved {out}")

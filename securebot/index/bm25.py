@@ -50,13 +50,10 @@ class BM25:
             out[ids] += idf * tfs * (self.k1 + 1) / (tfs + self._norm[ids])
         return out
 
-    def search(self, tokens: list[str], k: int,
-               mask: np.ndarray | None = None) -> list[tuple[int, float]]:
+    def search(self, tokens: list[str], k: int) -> list[tuple[int, float]]:
         """Top k (doc index, score), best first; only documents with a score above 0.
-        `mask` (bool per document) applies metadata filters before ranking."""
+        Filters are applied afterwards by the caller (search, then cut)."""
         s = self.scores(tokens)
-        if mask is not None:
-            s = np.where(mask, s, 0.0)
         hits = np.flatnonzero(s > 0)
         order = hits[np.lexsort((hits, -s[hits]))]  # score desc, then index asc: deterministic
         return [(int(i), float(s[i])) for i in order[:k]]

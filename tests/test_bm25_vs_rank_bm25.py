@@ -71,15 +71,12 @@ def test_idf_formula_by_hand():
     assert bm25.idf("not-in-corpus") == 0.0
 
 
-def test_search_order_k_and_mask():
+def test_search_order_and_k():
     bm25 = BM25(DOCS, k1=K1, b=B)
     hits = bm25.search(tokenize_security("sql injection"), k=5)
     assert [i for i, _ in hits] == [4, 5] or [i for i, _ in hits] == [5, 4]
     assert all(s > 0 for _, s in hits)                      # zero scores never returned
     assert hits == sorted(hits, key=lambda h: -h[1])
-    mask = np.ones(len(DOCS), dtype=bool)
-    mask[4] = False
-    assert [i for i, _ in bm25.search(tokenize_security("sql injection"), 5, mask)] == [5]
     assert len(bm25.search(tokenize_security("password"), k=1)) == 1
 
 

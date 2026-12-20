@@ -4,7 +4,8 @@ For every question, chunking, HNSW setting and filter mode, the same question ve
 searched exactly and with HNSW, and the two top-k lists are compared:
 
 - overlap@k / overlap@10: share of the exact top k (top 10) that HNSW also returns;
-- rows: how many results HNSW returns (fewer than exact means its filter ate them);
+- rows: how many results each returns after the filter cut (search, then cut, decided
+  2026-12-20: both take their top k of the whole strategy, then drop forbidden chunks);
 - latency of each query, in milliseconds.
 
 Filter modes: `none`; `auto` (the filters the pipeline would use, i.e. the framework
@@ -33,9 +34,13 @@ def _filters(mode: str, question: str, cfg: dict) -> dict | None:
     return {"exclude_framework": True}
 
 
-def _allowed(chunks: list[Chunk], filters: dict | None) -> list[str] | None:
+def _allowed(chunks: list[Chunk], filters: dict | None) -> set[str] | None:
     mask = chunk_mask(chunks, filters)
-    return None if mask is None else [c.chunk_id for c, keep in zip(chunks, mask) if keep]
+    return None if mask is None else {c.chunk_id for c, keep in zip(chunks, mask) if keep}
+
+
+def _cut(hits: list[tuple[str, float]], allowed: set[str] | None) -> list[str]:
+    return [cid for cid, _ in hits if allowed is None or cid in allowed]
 
 
 def _timed(fn):
@@ -58,18 +63,18 @@ def ann_check(conn: Any, embed_query: Callable[[str], Any], rows: list[dict],
     for strategy, chunks in chunks_by_strategy.items():
         for mode in filter_modes:
             for r in rows:
-                ids = _allowed(chunks, _filters(mode, r["question"], cfg))
-                if ids == []:
+                allowed = _allowed(chunks, _filters(mode, r["question"], cfg))
+                if allowed is not None and not allowed:
                     continue
                 conn.execute("RESET enable_seqscan")  # exact runs with the planner's defaults
                 exact, t_exact = _timed(lambda: dense_search(conn, vecs[r["id"]], strategy,
-                                                             model, k, ids))
-                exact_ids = [cid for cid, _ in exact]
+                                                             model, k))
+                exact_ids = _cut(exact, allowed)
                 for s in settings:
                     set_hnsw_options(conn, s)
                     approx, t_hnsw = _timed(lambda: dense_search(
-                        conn, vecs[r["id"]], strategy, model, k, ids, search="hnsw"))
-                    approx_ids = [cid for cid, _ in approx]
+                        conn, vecs[r["id"]], strategy, model, k, search="hnsw"))
+                    approx_ids = _cut(approx, allowed)
                     top = min(10, len(exact_ids))
                     per_query.append({
                         "strategy": strategy, "setting": _name(s), "filter": mode,
@@ -88,7 +93,7 @@ def ann_check(conn: Any, embed_query: Callable[[str], Any], rows: list[dict],
 
 
 def _name(s: dict) -> str:
-    return f"ef_search={s['ef_search']}, iterative_scan={s['iterative_scan']}"
+    return f"ef_search={s['ef_search']}"
 
 
 def summarize(per_query: list[dict]) -> list[dict]:

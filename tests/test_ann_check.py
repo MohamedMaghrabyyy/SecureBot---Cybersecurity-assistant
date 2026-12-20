@@ -71,8 +71,7 @@ def test_real_comparison_on_a_small_index(setup):
     rows = [{"id": "d1", "question": "how to store passwords"},
             {"id": "d2", "question": "csrf in Django"}]
     embed = lambda text: unit(1.0, 0.5, -0.2) if "password" in text else unit(-0.3, 1.0)
-    settings = [{"ef_search": 40, "iterative_scan": "off"},
-                {"ef_search": 100, "iterative_scan": "relaxed_order"}]
+    settings = [{"ef_search": 40}, {"ef_search": 100}]
     out = ann_check(conn, embed, rows, {"structure": chunks}, MODEL, settings, k=10,
                     cfg={"auto_framework_filter": True}, filter_modes=("none",))
     assert len(out["per_query"]) == 2 * 2                    # 2 questions x 2 settings

@@ -49,10 +49,16 @@ def test_exact_order_and_similarity(conn):
     assert all(a[1] >= b[1] for a, b in zip(hits, hits[1:]))
 
 
-def test_filter_still_returns_k_rows(conn):
-    allowed = [x.chunk_id for x in conn.chunks[1:]]           # the best chunk is filtered out
-    hits = dense_search(conn, unit(1.0, 0.0), "structure", MODEL, k=3, chunk_ids=allowed)
-    assert [cid for cid, _ in hits] == allowed[:3]           # exact search: always k rows
+def test_a_filter_cuts_the_top_k_and_never_refills(conn):
+    """Search, then cut (M3 acceptance, changed 2026-12-20): the top k of the whole strategy
+    are found first, forbidden chunks are dropped, nothing replaces them."""
+    r = DenseRetriever(conn.chunks, {"models": {"embedding": MODEL}}, FakeEmbedder(), conn)
+    first, second = conn.chunks[0].sheet_id, conn.chunks[3].sheet_id   # ranks 1-3 and 4-5
+    assert [c.chunk_id for c, _ in r.search("q", 3, {"sheet_ids": [first]})] == \
+        [x.chunk_id for x in conn.chunks[:3]]
+    assert r.search("q", 3, {"sheet_ids": [second]}) == []      # its chunks rank 4-5: cut, no refill
+    assert [c.chunk_id for c, _ in r.search("q", 4, {"sheet_ids": [second]})] == \
+        [conn.chunks[3].chunk_id]                               # at most k, only allowed ones
 
 
 def test_other_models_and_strategies_are_not_searched(conn):
@@ -91,13 +97,10 @@ def test_a_filter_that_keeps_nothing_returns_nothing_without_embedding(conn):
 # ---- search method switch: exact vs HNSW (step 2b) ---------------------------------------
 
 def test_unknown_methods_and_options_are_refused():
-    from securebot.retrieve.dense import set_hnsw_options
     with pytest.raises(ValueError, match="dense.search"):
         dense_search(None, unit(1.0), "structure", MODEL, 5, search="ann")
     with pytest.raises(ValueError, match="prefix"):
         dense_search(None, unit(1.0), "structure", MODEL, 5, with_prefix=True, search="hnsw")
-    with pytest.raises(ValueError, match="iterative_scan"):
-        set_hnsw_options(None, {"ef_search": 40, "iterative_scan": "sometimes"})
     with pytest.raises(ValueError, match="dense.search"):
         DenseRetriever([], {"models": {"embedding": MODEL}, "dense": {"search": "ann"}},
                        FakeEmbedder(), None)
@@ -125,7 +128,7 @@ def hnsw_conn(conn):
 
 def test_hnsw_query_uses_the_index_and_finds_the_same_neighbours(hnsw_conn):
     from securebot.retrieve.dense import query_plan, set_hnsw_options
-    set_hnsw_options(hnsw_conn, {"ef_search": 40, "iterative_scan": "off"})
+    set_hnsw_options(hnsw_conn, {"ef_search": 40})
     assert "test_hnsw_structure" in query_plan(hnsw_conn, "structure", MODEL, "hnsw")
     exact = dense_search(hnsw_conn, unit(1.0, 0.0), "structure", MODEL, 5)
     approx = dense_search(hnsw_conn, unit(1.0, 0.0), "structure", MODEL, 5, search="hnsw")
@@ -135,10 +138,10 @@ def test_hnsw_query_uses_the_index_and_finds_the_same_neighbours(hnsw_conn):
 
 def test_hnsw_retriever_sets_its_options_and_checks_the_index(hnsw_conn):
     cfg = {"models": {"embedding": MODEL},
-           "dense": {"search": "hnsw", "hnsw": {"ef_search": 64, "iterative_scan": "relaxed_order"}}}
+           "dense": {"search": "hnsw", "hnsw": {"ef_search": 64}}}
     r = DenseRetriever(hnsw_conn.chunks, cfg, FakeEmbedder(), hnsw_conn)
     assert hnsw_conn.execute("SHOW hnsw.ef_search").fetchone()[0] == "64"
-    assert hnsw_conn.execute("SHOW hnsw.iterative_scan").fetchone()[0] == "relaxed_order"
+    assert hnsw_conn.execute("SHOW hnsw.iterative_scan").fetchone()[0] == "off"   # search, then cut
     assert len(r.search("q", 3)) == 3
     cfg["models"]["embedding"] = "__no_index_model__"
     with pytest.raises(RuntimeError, match="no HNSW index"):

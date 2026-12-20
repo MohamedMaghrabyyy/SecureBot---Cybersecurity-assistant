@@ -63,6 +63,13 @@ def resolve_filters(question: str, filters: dict | None, cfg: dict) -> dict | No
     return out or None
 
 
+def keep_allowed(hits: list, filters: dict | None) -> list:
+    """Search, then cut (decided 2026-12-20): drop the (chunk, score) hits the filters forbid,
+    keeping order. Nothing is refilled, so a filtered search can return fewer than k."""
+    mask = chunk_mask([c for c, _ in hits], filters)
+    return hits if mask is None else [h for h, keep in zip(hits, mask) if keep]
+
+
 def chunk_mask(chunks: list[Chunk], filters: dict | None) -> np.ndarray | None:
     """True for every chunk the filters let through (None = all of them)."""
     if not filters:

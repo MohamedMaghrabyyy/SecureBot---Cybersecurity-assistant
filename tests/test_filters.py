@@ -87,7 +87,7 @@ def test_mask_for_the_explicit_filters():
         [False, False, True, False]
 
 
-def test_bm25_search_applies_the_mask_before_ranking():
+def test_bm25_search_cuts_forbidden_chunks_after_ranking():
     cfg = {"bm25": {"k1": 1.2, "b": 0.75, "tokenizer": "plain"}, **ON}
     r = KeywordRetriever(CHUNKS, cfg)
     q = "csrf token in Django"
@@ -95,3 +95,16 @@ def test_bm25_search_applies_the_mask_before_ranking():
     filtered = [c.chunk_id for c, _ in r.search(q, 10, F.resolve_filters(q, None, cfg))]
     assert "lv" in unfiltered
     assert sorted(filtered) == ["dj", "g", "other"]
+
+
+def test_keep_allowed_cuts_in_order_and_never_refills():
+    from securebot.retrieve.filters import keep_allowed
+    from securebot.types import Chunk
+    def ch(cid, sheet):
+        return Chunk(chunk_id=cid, strategy="structure", sheet_id=sheet, section_ids=[f"{sheet}#a"],
+                     text="t", prefix="", start_char=0, end_char=1, token_count=1, has_code=False,
+                     parent_chunk_id=None)
+    hits = [(ch("a", "S1"), 0.9), (ch("b", "S2"), 0.8), (ch("c", "S1"), 0.7)]
+    assert keep_allowed(hits, None) == hits
+    assert [c.chunk_id for c, _ in keep_allowed(hits, {"sheet_ids": ["S1"]})] == ["a", "c"]
+    assert keep_allowed(hits, {"sheet_ids": ["S3"]}) == []

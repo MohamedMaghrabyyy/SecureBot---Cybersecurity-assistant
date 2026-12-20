@@ -59,13 +59,11 @@ class FakeDense:
         self.chunks, self.filters = chunks, []
 
     def search(self, question, k, filters=None):
-        from securebot.retrieve.filters import chunk_mask
+        from securebot.retrieve.filters import keep_allowed
         self.filters.append(filters)
-        mask = chunk_mask(self.chunks, filters)
         words = set(question.lower().split())
-        scored = [(c, len(words & set(c.text.split())) / 10) for i, c in enumerate(self.chunks)
-                  if mask is None or mask[i]]
-        return sorted(scored, key=lambda x: -x[1])[:k]
+        scored = [(c, len(words & set(c.text.split())) / 10) for c in self.chunks]
+        return keep_allowed(sorted(scored, key=lambda x: -x[1])[:k], filters)  # search, then cut
 
 
 def test_dense_ranks_are_recorded_and_the_auto_filter_is_passed():
