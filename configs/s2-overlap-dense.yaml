@@ -1,5 +1,6 @@
-# Step 2: dense (exact kNN) on overlap (design.md §9.3). Reported only.
+# Step 2: dense (exact kNN, pinned: the default is hnsw since 2026-12-20) on overlap (design.md §9.3). Reported only.
 run: {step: 2, mode: retrieval}
 chunking: overlap
 retriever: dense
 rerank: {enabled: false}
+dense: {search: exact}

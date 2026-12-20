@@ -1560,7 +1560,7 @@
       "context_tokens": 4123,
       "trace_id": "dff19af8fcbe3a1d4568e816e4f12e8e",
       "scores": {
-        "recall@budget": 0.25,
+        "recall@budget": 0.24,
         "rr": 1.0,
         "ap@10": 0.569047619047619,
         "seed_recall": 0.5,
@@ -1573,7 +1573,7 @@
           "REST_Assessment_Cheat_Sheet#jwt-and-oauth2-assessment"
         ],
         "below_share_sections": [],
-        "pool_size": 24
+        "pool_size": 25
       }
     },
     {
@@ -1866,7 +1866,7 @@
       "context_tokens": 4470,
       "trace_id": "996777a92681da45dfc9a3eb8da9db5f",
       "scores": {
-        "recall@budget": 0.18181818181818182,
+        "recall@budget": 0.17391304347826086,
         "rr": 1.0,
         "ap@10": 0.24714285714285716,
         "seed_recall": 0.0,
@@ -1881,7 +1881,7 @@
           "GraphQL_Cheat_Sheet#secure-configurations",
           "PHP_Configuration_Cheat_Sheet#php-error-handling"
         ],
-        "pool_size": 22
+        "pool_size": 23
       }
     },
     {
@@ -2475,7 +2475,7 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.41620007965693673,
+    "recall@budget": 0.41470798479527665,
     "seed_recall": 0.7083333333333334,
     "mrr": 0.9583333333333334,
     "map@10": 0.48295524691358027,
@@ -2496,7 +2496,7 @@
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.28500000000000003,
+        "recall@budget": 0.28,
         "mrr": 1.0,
         "map@10": 0.5845238095238094,
         "seed_recall": 0.75
@@ -2517,7 +2517,7 @@
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.2633228840125392,
+        "recall@budget": 0.2593703148425787,
         "mrr": 1.0,
         "map@10": 0.4006547619047619,
         "seed_recall": 0.5
@@ -2530,5 +2530,6 @@
         "seed_recall": 0.5
       }
     }
-  }
+  },
+  "rescored_at": "2026-12-20T09:28:44.610044+00:00"
 }

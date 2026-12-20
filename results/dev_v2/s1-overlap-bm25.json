@@ -1788,7 +1788,7 @@
       "context_tokens": 4257,
       "trace_id": "9437b4e180bfe8eafa6239de9646a0fe",
       "scores": {
-        "recall@budget": 0.2916666666666667,
+        "recall@budget": 0.28,
         "rr": 0.5,
         "ap@10": 0.2963095238095238,
         "seed_recall": 0.0,
@@ -1805,7 +1805,7 @@
           "Identity_Propagation_Patterns_Cheat_Sheet#external-identity-propagation",
           "Identity_Propagation_Patterns_Cheat_Sheet#protocol-agnostic-identity-propagation"
         ],
-        "pool_size": 24
+        "pool_size": 25
       },
       "seed_sections": [
         "OAuth2_Cheat_Sheet#access-token-privilege-restriction",
@@ -2131,7 +2131,7 @@
       "context_tokens": 4011,
       "trace_id": "e0ffc7ab173af50a2e972fa070e1e65c",
       "scores": {
-        "recall@budget": 0.3181818181818182,
+        "recall@budget": 0.30434782608695654,
         "rr": 0.5,
         "ap@10": 0.1775,
         "seed_recall": 0.0,
@@ -2148,7 +2148,7 @@
           "GraphQL_Cheat_Sheet#secure-configurations",
           "Symfony_Cheat_Sheet#error-handling-disclosure"
         ],
-        "pool_size": 22
+        "pool_size": 23
       },
       "seed_sections": [
         "Error_Handling_Cheat_Sheet#objective",
@@ -2871,7 +2871,7 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.4747749172688019,
+    "recall@budget": 0.4726498623720079,
     "seed_recall": 0.7916666666666666,
     "mrr": 0.7708333333333334,
     "map@10": 0.34938822751322746,
@@ -2892,7 +2892,7 @@
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.3458333333333333,
+        "recall@budget": 0.34,
         "mrr": 0.75,
         "map@10": 0.5292063492063492,
         "seed_recall": 0.5
@@ -2913,7 +2913,7 @@
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.2797805642633229,
+        "recall@budget": 0.2728635682158921,
         "mrr": 0.75,
         "map@10": 0.2568055555555555,
         "seed_recall": 0.5
@@ -2927,5 +2927,5 @@
       }
     }
   },
-  "rescored_at": "2026-12-20T08:29:17.171400+00:00"
+  "rescored_at": "2026-12-20T09:28:42.640949+00:00"
 }

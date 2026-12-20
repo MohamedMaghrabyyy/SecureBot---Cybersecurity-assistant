@@ -1898,7 +1898,7 @@
       "context_tokens": 4108,
       "trace_id": "be132c833dc0b2ecc47612d316c1ab73",
       "scores": {
-        "recall@budget": 0.20833333333333334,
+        "recall@budget": 0.2,
         "rr": 1.0,
         "ap@10": 0.2733333333333333,
         "seed_recall": 0.0,
@@ -1910,7 +1910,7 @@
           "gRPC_Security_Cheat_Sheet#api-key-authentication"
         ],
         "below_share_sections": [],
-        "pool_size": 24
+        "pool_size": 25
       }
     },
     {
@@ -2284,7 +2284,7 @@
       "context_tokens": 4038,
       "trace_id": "36ffca9b5bb8426e986e3182a3b0d1ba",
       "scores": {
-        "recall@budget": 0.5,
+        "recall@budget": 0.4782608695652174,
         "rr": 1.0,
         "ap@10": 0.31714285714285717,
         "seed_recall": 0.5,
@@ -2302,7 +2302,7 @@
           "Symfony_Cheat_Sheet#summary"
         ],
         "below_share_sections": [],
-        "pool_size": 22
+        "pool_size": 23
       }
     },
     {
@@ -3068,7 +3068,7 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.4686489604950112,
+    "recall@budget": 0.4661429218476682,
     "seed_recall": 0.7083333333333334,
     "mrr": 0.8125,
     "map@10": 0.4328769841269841,
@@ -3089,7 +3089,7 @@
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.32416666666666666,
+        "recall@budget": 0.32,
         "mrr": 1.0,
         "map@10": 0.42,
         "seed_recall": 0.5
@@ -3110,7 +3110,7 @@
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.5431034482758621,
+        "recall@budget": 0.5322338830584707,
         "mrr": 1.0,
         "map@10": 0.521984126984127,
         "seed_recall": 0.75
@@ -3123,5 +3123,6 @@
         "seed_recall": 0.5
       }
     }
-  }
+  },
+  "rescored_at": "2026-12-20T09:28:46.029093+00:00"
 }

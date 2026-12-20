@@ -1857,7 +1857,7 @@
       "context_tokens": 4088,
       "trace_id": "21d8d6fd43ef8abf3d99264aae16c6c1",
       "scores": {
-        "recall@budget": 0.4166666666666667,
+        "recall@budget": 0.4,
         "rr": 1.0,
         "ap@10": 0.38630952380952377,
         "seed_recall": 0.0,
@@ -1874,7 +1874,7 @@
           "Webhook_Security_Cheat_Sheet#additional-authentication-defense-in-depth"
         ],
         "below_share_sections": [],
-        "pool_size": 24
+        "pool_size": 25
       },
       "seed_sections": [
         "OAuth2_Cheat_Sheet#access-token-privilege-restriction",
@@ -2217,7 +2217,7 @@
       "context_tokens": 4058,
       "trace_id": "dd988020e670ac73b9ed1514fd3702d8",
       "scores": {
-        "recall@budget": 0.36363636363636365,
+        "recall@budget": 0.34782608695652173,
         "rr": 1.0,
         "ap@10": 0.40714285714285714,
         "seed_recall": 0.0,
@@ -2232,7 +2232,7 @@
           "XPath_Injection_Prevention_Cheat_Sheet#limit-exposure-and-review-usage"
         ],
         "below_share_sections": [],
-        "pool_size": 22
+        "pool_size": 23
       },
       "seed_sections": [
         "Error_Handling_Cheat_Sheet#objective",
@@ -3017,7 +3017,7 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.39666830358182054,
+    "recall@budget": 0.39396189163627815,
     "seed_recall": 0.625,
     "mrr": 0.7916666666666666,
     "map@10": 0.38252645502645505,
@@ -3038,7 +3038,7 @@
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.42833333333333334,
+        "recall@budget": 0.42000000000000004,
         "mrr": 1.0,
         "map@10": 0.4288690476190476,
         "seed_recall": 0.25
@@ -3059,7 +3059,7 @@
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.3369905956112853,
+        "recall@budget": 0.3290854572713643,
         "mrr": 1.0,
         "map@10": 0.345,
         "seed_recall": 0.0
@@ -3073,5 +3073,5 @@
       }
     }
   },
-  "rescored_at": "2026-12-20T08:29:15.768396+00:00"
+  "rescored_at": "2026-12-20T09:28:41.402311+00:00"
 }

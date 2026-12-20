@@ -16,8 +16,8 @@ candidates_per_list: 50
 rrf_k: 60
 fusion_top_n: 30          # hybrid keeps the top 30 after RRF (the reranker's input in M4)
 dense:
-  search: exact            # exact | hnsw (step 2b experiment; hnsw needs sql/003_hnsw_index.sql)
-  hnsw: {ef_search: 40, iterative_scan: "off"}   # pgvector defaults; iterative_scan: off | relaxed_order | strict_order
+  search: hnsw             # exact | hnsw; hnsw chosen 2026-12-20 after step 2b (same scores as exact on dev_v2, ~0.1-0.2 s faster); needs sql/003_hnsw_index.sql
+  hnsw: {ef_search: 50, iterative_scan: "off"}   # ef_search >= candidates_per_list (40, the pgvector default, returns only 40 of 50; set 2026-12-20); iterative_scan: off | relaxed_order | strict_order
   ann_check: {ef_search: [40, 100], iterative_scan: ["off", relaxed_order]}   # step 2b sweep (securebot eval ann-check)
 rerank:
   enabled: true
