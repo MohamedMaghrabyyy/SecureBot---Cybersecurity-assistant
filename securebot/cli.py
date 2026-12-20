@@ -123,7 +123,14 @@ def _eval_parts(cfg: dict, conn):
     load_env()
     store = PgLabelStore(db.connect(autocommit=True))  # labels commit at once, from threads
     judge = RelevanceJudge(OpenAI(), store, cfg)
-    return judge, store, ChunkIndex.from_db(conn), db.load_section_spans(conn)
+    return judge, store, ChunkIndex.from_db(conn), db.load_seed_regions(conn)
+
+
+def _metrics_line(m: dict) -> str:
+    return (f"context recall {m['context_recall']:.3f} | context precision "
+            f"{m['context_precision']:.3f} | R@5 {m['recall@5']:.3f} | R@10 {m['recall@10']:.3f}"
+            f" | P@5 {m['precision@5']:.3f} | P@10 {m['precision@10']:.3f} | MRR {m['mrr']:.3f}"
+            f" | MAP@10 {m['map@10']:.3f}")
 
 
 @eval_app.command("run")
@@ -143,11 +150,11 @@ def eval_run(
     cfg = load_run_config(config)
     rows = load_rows(set_name)
     with db.connect() as conn:
-        judge, store, index, spans = _eval_parts(cfg, conn)
+        judge, store, index, regions = _eval_parts(cfg, conn)
         retriever = Retriever.from_db(cfg, conn)
         typer.echo(f"{cfg['run']['name']} on {set_name}: {len(rows)} questions")
         try:
-            result = run_experiment(set_name, cfg, rows, retriever, judge, store, index, spans,
+            result = run_experiment(set_name, cfg, rows, retriever, judge, store, index, regions,
                                     force=force, conn=conn)
         except ResultExistsError as e:
             typer.echo(str(e), err=True)
@@ -155,9 +162,7 @@ def eval_run(
         finally:
             tracing.flush()
     m = result["metrics"]
-    typer.echo(f"recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
-               f"MAP@10 {m['map@10']:.3f} | seed recall {m['seed_recall']:.3f} | context tokens {m['context_tokens_mean']:.0f} | "
-               f"credited below the 30% share {m['below_share_total']}")
+    typer.echo(f"{_metrics_line(m)} | context tokens {m['context_tokens_mean']:.0f}")
 
 
 @eval_app.command("rescore")
@@ -166,31 +171,29 @@ def eval_rescore(
     config: Path = typer.Option(Path("config.yaml"), help="Config naming the judge model and prompt"),
     label: bool = typer.Option(False, help="First judge any labels the runs lack (calls the LLM)"),
 ) -> None:
-    """Re-score saved runs against the current pool (end of a stage). No search; no LLM call
-    unless --label, which first judges missing labels (e.g. section slices) for every file."""
+    """Re-score saved runs with the current metrics. No search; no LLM call unless --label,
+    which first judges chunks the runs lack labels for (e.g. after a judge change)."""
     import json
 
-    from securebot.eval.run import label_run, rescore
-    from securebot.eval.slices import MissingLabelError
+    from securebot.eval.run import MissingLabelError, label_run, rescore
     from securebot.eval.validate_testset import load_rows
     from securebot.index import db
 
     cfg = load_config(config)
     with db.connect() as conn:
-        judge, store, index, spans = _eval_parts(cfg, conn)
-        if label:  # all files first: the pool of each run reads every run's labels
+        judge, store, index, regions = _eval_parts(cfg, conn)
+        if label:
             for path in results:
                 dataset = json.loads(Path(path).read_text(encoding="utf-8"))["dataset"]
-                label_run(path, judge, load_rows(dataset), index, spans, cfg["eval"]["judge_workers"])
+                label_run(path, judge, load_rows(dataset), index, cfg["eval"]["judge_workers"])
                 typer.echo(f"{path}: labels complete")
         for path in results:
             try:
-                m = rescore(path, judge, store, index, spans, conn=conn)["metrics"]
+                m = rescore(path, judge, store, index, regions, conn=conn)["metrics"]
             except MissingLabelError as e:
                 typer.echo(f"{path}: {e}; run again with --label", err=True)
                 raise typer.Exit(code=1)
-            typer.echo(f"{path}: recall@budget {m['recall@budget']:.3f} | MRR {m['mrr']:.3f} | "
-                       f"MAP@10 {m['map@10']:.3f} | seed recall {m['seed_recall']:.3f}")
+            typer.echo(f"{path}: {_metrics_line(m)}")
 
 
 @eval_app.command("ann-check")

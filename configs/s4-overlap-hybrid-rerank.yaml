@@ -1,0 +1,5 @@
+# Step 4: overlap + hybrid (the chunking chosen under the seed-based metrics, 2026-12-20) + cross-encoder reranker on the top 30. Decides: keep the reranker?
+run: {step: 4, mode: retrieval}
+chunking: overlap
+retriever: hybrid
+rerank: {enabled: true, kind: cross_encoder, model: cross-encoder/ms-marco-MiniLM-L-6-v2}   # pinned 2026-12-20 when the default became the LLM reranker

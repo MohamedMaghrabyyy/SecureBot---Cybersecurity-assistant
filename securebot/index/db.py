@@ -172,3 +172,26 @@ def count_embeddings(conn: psycopg.Connection, model: str, with_prefix: bool = F
         (model, with_prefix, list(SEARCHABLE)),
     ).fetchall()
     return {s: (n, e) for s, n, e in rows}
+
+
+def load_seed_regions(conn: psycopg.Connection) -> dict[str, tuple[str, int, int]]:
+    """section_id -> (sheet_id, start, end) of the text a seed section stands for: its own
+    span, or, for a heading-only section (own span no longer than its heading line) with
+    subsections, its span through the end of its last descendant (eval/ranking_metrics.py)."""
+    rows = conn.execute(
+        "SELECT section_id, sheet_id, parent_section_id, level, length(heading),"
+        " start_char, end_char FROM sections").fetchall()
+    children: dict[str, list[str]] = {}
+    for sid, _, parent, *_ in rows:
+        if parent:
+            children.setdefault(parent, []).append(sid)
+    span = {r[0]: (r[1], r[5], r[6]) for r in rows}
+
+    def last_end(sid: str) -> int:
+        return max([span[sid][2], *(last_end(k) for k in children.get(sid, []))])
+
+    out = {}
+    for sid, sheet, _, level, heading_len, start, end in rows:
+        heading_only = end - start <= heading_len + level + 6 and sid in children
+        out[sid] = (sheet, start, last_end(sid) if heading_only else end)
+    return out

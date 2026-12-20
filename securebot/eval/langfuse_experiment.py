@@ -18,8 +18,10 @@ from typing import Any
 
 from securebot.eval.datasets import dataset_name
 
-ITEM_SCORES = ("recall@budget", "rr", "ap@10", "seed_recall")
-RUN_SCORES = ("recall@budget", "mrr", "map@10", "seed_recall", "context_tokens_mean")
+ITEM_SCORES = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
+               "precision@10", "rr", "ap@10")
+RUN_SCORES = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
+              "precision@10", "mrr", "map@10", "context_tokens_mean")
 TOP_N_SHOWN = 10
 
 
@@ -62,9 +64,7 @@ def item_output(rec: dict) -> dict:
         "ranked_sections_top10": rec["ranked_sections"][:TOP_N_SHOWN],
         "context_tokens": rec["context_tokens"],
         "filters": rec["filters"],
-        "credited_sections": (rec.get("scores") or {}).get("credited_sections", []),
-        "below_share_sections": (rec.get("scores") or {}).get("below_share_sections", []),
-        "pool_size": (rec.get("scores") or {}).get("pool_size"),
+        "seed_sections": rec.get("seed_sections", []),
         "original_trace_id": rec.get("trace_id"),  # the run's own trace: bm25, context, judge spans
     }
 

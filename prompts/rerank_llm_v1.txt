@@ -1,0 +1,12 @@
+You are ranking search results from the OWASP Cheat Sheet Series for a question.
+
+Question: {question}
+
+Passages:
+{passages}
+
+Order the passages from most to least useful for answering the question. A passage is useful
+when it contains information that answers the question or a main part of it; a passage that
+only mentions the topic is not.
+Reply with the passage numbers only, most useful first, separated by commas, listing every
+number exactly once. Example reply: 3, 1, 2

@@ -1,14 +1,15 @@
 """Eval runner, part 1: one run config over one local eval set (build-spec.md §6).
 
 For each question: retrieve -> fill the context -> (answerable rows) judge the top 10 ranked
-chunks plus every context chunk, and each section slice of a relevant multi-section chunk
-(eval/slices.py) -> score against the pooled relevant sections. Writes
-`results/<set>/<run name>.json` and an `eval_runs` row. Retrieval mode only (steps 0-6);
-end-to-end runs (step 7) come later. Part 2, the LangFuse experiment, is
-`langfuse_experiment.publish_run` (`securebot eval publish`), run on the saved file.
+chunks plus every context chunk (yes/no, cached) -> score: context recall and MRR against the
+question's seed sections, context precision and precision@5 from the judge's labels
+(eval/ranking_metrics.py). Writes `results/<set>/<run name>.json` and an `eval_runs` row.
+Retrieval mode only (steps 0-6); end-to-end runs (step 7) come later. Part 2, the LangFuse
+experiment, is `langfuse_experiment.publish_run` (`securebot eval publish`), run on the
+saved file.
 
-Every question's ranked sections and context chunk IDs are saved, so `rescore` can re-score
-a run against the grown pool at the end of a stage without searching or judging again.
+Every question's ranked and context chunk IDs are saved, so `rescore` can re-score a run
+(after a metric change) without searching or judging again.
 """
 
 import json
@@ -21,21 +22,26 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from securebot import tracing
-from securebot.eval.ranking_metrics import (DEFAULT_K, SectionSpans, average_precision_at_k,
-                                            mean, rank_sections, recall_at_budget,
-                                            reciprocal_rank, seed_recall)
+from securebot.eval.ranking_metrics import (DEFAULT_K, SeedRegions, average_precision_at_k,
+                                            context_precision, context_recall, mean,
+                                            precision_at_k, rank_sections, recall_at_k,
+                                            reciprocal_rank)
 from securebot.eval.relevance_judge import LabelStore, RelevanceJudge, chunk_hash
-from securebot.eval.slices import credited_sections, slices_to_judge
 from securebot.retrieve.context import assemble_context, count_tokens
 from securebot.retrieve.filters import resolve_filters
 from securebot.types import Chunk
 
 RESULTS_DIR = Path("results")
-METRICS = ("recall@budget", "rr", "ap@10", "seed_recall")
-
+METRICS = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
+           "precision@10", "rr", "ap@10")
+RENAMED = {"rr": "mrr", "ap@10": "map@10"}  # per-question name -> run-level (mean) name
 
 class ResultExistsError(RuntimeError):
     pass
+
+
+class MissingLabelError(RuntimeError):
+    """A chunk the scoring needs has no label yet (run `rescore --label`)."""
 
 
 @dataclass
@@ -59,18 +65,6 @@ class ChunkIndex:
         return cls.from_chunks([c for s in strategies for c in db.load_chunks(conn, s)])
 
 
-def pooled_relevant(labels: dict[str, bool], index: ChunkIndex, spans: SectionSpans) -> set[str]:
-    """Sections credited by any chunk judged relevant for this question by any run so far
-    (`labels` = every label of the question). Slice labels map to no chunk and are only
-    read through their chunk."""
-    out: set[str] = set()
-    for h, relevant in labels.items():
-        if relevant:
-            for c in index.by_hash.get(h, []):
-                out |= credited_sections(c, spans, labels)
-    return out
-
-
 def git_state() -> dict:
     def git(*args):
         return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
@@ -78,43 +72,48 @@ def git_state() -> dict:
             "git_dirty": bool(git("status", "--porcelain"))}
 
 
-def score_question(rec: dict, relevant: set[str], labels: dict[str, bool], index: ChunkIndex,
-                   spans: SectionSpans) -> dict:
-    """recall@budget credits a section when a context chunk gives relevant evidence for it
-    (its slice is relevant, whatever its share); RR and AP@10 rank sections by the 30% rule."""
-    ctx_chunks = []
-    for cid, h in zip(rec["context_chunk_ids"], rec["context_chunk_hashes"]):
+def score_question(rec: dict, labels: dict[str, bool], index: ChunkIndex,
+                   regions: SeedRegions) -> dict:
+    """Context recall and RR from the seed sections (no judge); context precision and
+    precision@5 from the judge's labels of the chunks themselves."""
+    def load(cid: str, h: str | None = None) -> Chunk:
         c = index.by_id.get(cid)
-        if c is None or chunk_hash(c.text) != h:
+        if c is None or (h is not None and chunk_hash(c.text) != h):
             raise RuntimeError(f"{rec['id']}: chunk {cid} changed since the run (re-indexed?)")
-        ctx_chunks.append(c)
-    credited: set[str] = set()
-    for c in ctx_chunks:
-        credited |= credited_sections(c, spans, labels)
-    by_share = {sid for c in ctx_chunks for sid in c.section_ids}
+        return c
+
+    def label(c: Chunk) -> bool:
+        v = labels.get(chunk_hash(c.text))
+        if v is None:
+            raise MissingLabelError(f"{rec['id']}: chunk {c.chunk_id} has no label")
+        return bool(v)
+
+    ctx = [load(cid, h) for cid, h in zip(rec["context_chunk_ids"], rec["context_chunk_hashes"])]
+    ranked = [load(cid) for cid in rec["ranked_chunk_ids"][:DEFAULT_K]]
+    seeds = rec["seed_sections"]
+    ranked_labels = [label(c) for c in ranked]
     return {
-        "recall@budget": recall_at_budget(credited, relevant),
-        "rr": reciprocal_rank(rec["ranked_sections"], relevant, DEFAULT_K),
-        "ap@10": average_precision_at_k(rec["ranked_sections"], relevant, DEFAULT_K),
-        # judge-free check: the seed sections the reference answer came from, any overlap
-        "seed_recall": seed_recall(ctx_chunks, rec["seed_sections"], spans),
-        "credited_sections": sorted(credited),
-        # credited only thanks to slices: the 30% share rule would not have counted them
-        "below_share_sections": sorted(credited - by_share),
-        "pool_size": len(relevant),
+        "context_recall": context_recall(ctx, seeds, regions),
+        "context_precision": context_precision([label(c) for c in ctx]),
+        "recall@5": recall_at_k(ranked, seeds, regions, 5),
+        "recall@10": recall_at_k(ranked, seeds, regions, 10),
+        "precision@5": precision_at_k(ranked_labels, 5),
+        "precision@10": precision_at_k(ranked_labels, 10),
+        "rr": reciprocal_rank(ranked, seeds, regions, DEFAULT_K),
+        "ap@10": average_precision_at_k(ranked, seeds, regions, DEFAULT_K),
+        "relevant_context_chunks": sum(label(c) for c in ctx),
+        "context_chunks": len(ctx),
     }
 
 
 def aggregate(per_question: list[dict]) -> dict:
     answerable = [r for r in per_question if r["answerable"]]
     out = {m: mean([r["scores"][m] for r in answerable]) for m in METRICS}
-    out["mrr"], out["map@10"] = out.pop("rr"), out.pop("ap@10")
+    for old, new in RENAMED.items():
+        out[new] = out.pop(old)
     out |= {
         "n_questions": len(per_question),
         "n_answerable": len(answerable),
-        "below_share_total": sum(len(r["scores"]["below_share_sections"]) for r in answerable),
-        "questions_with_below_share": sum(bool(r["scores"]["below_share_sections"])
-                                          for r in answerable),
         "context_tokens_mean": mean([r["context_tokens"] for r in answerable]),
         "context_tokens_max": max((r["context_tokens"] for r in answerable), default=0),
         "latency_ms_mean": mean([r["latency_ms"] for r in per_question]),
@@ -122,33 +121,21 @@ def aggregate(per_question: list[dict]) -> dict:
     by_type: dict[str, list[dict]] = defaultdict(list)
     for r in answerable:
         by_type[r["type"]].append(r)
-    out["by_type"] = {t: {"n": len(rs), "recall@budget": mean([r["scores"]["recall@budget"] for r in rs]),
-                          "mrr": mean([r["scores"]["rr"] for r in rs]),
-                          "map@10": mean([r["scores"]["ap@10"] for r in rs]),
-                          "seed_recall": mean([r["scores"]["seed_recall"] for r in rs])}
+    out["by_type"] = {t: {"n": len(rs),
+                          **{RENAMED.get(m, m): mean([r["scores"][m] for r in rs])
+                             for m in METRICS}}
                       for t, rs in sorted(by_type.items())}
     return out
 
 
-def _judge_all(judge: RelevanceJudge, row: dict, chunks: list[Chunk], workers: int,
-               index: ChunkIndex, spans: SectionSpans) -> None:
-    """Make sure every chunk has a label, then every section slice of each relevant chunk
-    that spans several sections (also for other chunks with the same text). Cached labels
-    cost nothing; several calls run at a time."""
-    def judge_texts(texts) -> dict[str, bool]:
-        unique = list(dict.fromkeys(texts))
-        def one(t: str) -> bool:
-            return judge.judge(row["id"], row["question"], row["reference_answer"], t)
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            return dict(zip(unique, pool.map(one, unique)))  # re-raises the first error
-
-    verdicts = judge_texts(c.text for c in chunks)
-    slices = []
-    for text, relevant in verdicts.items():
-        if relevant:
-            for c in index.by_hash.get(chunk_hash(text), []) or [x for x in chunks if x.text == text]:
-                slices += slices_to_judge(c, spans)
-    judge_texts(slices)
+def _judge_all(judge: RelevanceJudge, row: dict, chunks: list[Chunk], workers: int) -> None:
+    """Make sure every chunk has a label. Cached labels cost nothing; several calls run at
+    a time."""
+    unique = list(dict.fromkeys(c.text for c in chunks))
+    def one(t: str) -> bool:
+        return judge.judge(row["id"], row["question"], row["reference_answer"], t)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(one, unique))  # re-raises the first error
 
 
 def _judged_chunks(rec: dict, index: ChunkIndex) -> list[Chunk]:
@@ -158,18 +145,24 @@ def _judged_chunks(rec: dict, index: ChunkIndex) -> list[Chunk]:
 
 
 def label_run(path: Path, judge: RelevanceJudge, rows: list[dict], index: ChunkIndex,
-              spans: SectionSpans, workers: int) -> None:
-    """Judge whatever a saved run still lacks (e.g. section slices added after it ran).
-    Calls the judge LLM only for labels not in the cache."""
-    result = json.loads(Path(path).read_text(encoding="utf-8"))
+              workers: int) -> None:
+    """Judge whatever a saved run still lacks with the current judge (a new prompt version
+    or model: the run then switches to this judge, so `rescore` accepts it). Calls the judge
+    LLM only for labels not in the cache."""
+    path = Path(path)
+    result = json.loads(path.read_text(encoding="utf-8"))
     by_id = {r["id"]: r for r in rows}
     for rec in result["per_question"]:
         if rec["answerable"]:
-            _judge_all(judge, by_id[rec["id"]], _judged_chunks(rec, index), workers, index, spans)
+            _judge_all(judge, by_id[rec["id"]], _judged_chunks(rec, index), workers)
+    current = {"model": judge.model, "prompt_version": judge.prompt_version}
+    if result["judge"] != current:
+        result["judge"] = current
+        path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge: RelevanceJudge,
-                   store: LabelStore, index: ChunkIndex, spans: SectionSpans,
+                   store: LabelStore, index: ChunkIndex, regions: SeedRegions,
                    results_dir: Path = RESULTS_DIR, force: bool = False, conn=None) -> dict:
     run = cfg["run"]
     if run["mode"] != "retrieval":
@@ -199,7 +192,7 @@ def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge:
                    "trace_id": tracing.current_trace_id()}
             if row["answerable"]:
                 _judge_all(judge, row, [c.chunk for c in cands[:DEFAULT_K]] +
-                           [c.chunk for c in ctx], workers, index, spans)
+                           [c.chunk for c in ctx], workers)
             s.update(output=rec["context_chunk_ids"], context_tokens=rec["context_tokens"])
         per_question.append(rec)
 
@@ -208,15 +201,14 @@ def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge:
               **git_state(), "corpus_commit": cfg["corpus"]["commit"],
               "judge": {"model": judge.model, "prompt_version": judge.prompt_version},
               "config": cfg, "per_question": per_question}
-    _score_and_save(result, judge, store, index, spans, out_path, conn)
+    _score_and_save(result, judge, store, index, regions, out_path, conn)
     return result
 
 
 def rescore(path: Path, judge: RelevanceJudge, store: LabelStore, index: ChunkIndex,
-            spans: SectionSpans, conn=None, rows: list[dict] | None = None) -> dict:
-    """Re-score a saved run against the current pool (end of a stage); no search, no LLM.
-    Runs saved before seed recall existed get their seed sections from `rows` (default:
-    data/<dataset>.jsonl)."""
+            regions: SeedRegions, conn=None, rows: list[dict] | None = None) -> dict:
+    """Re-score a saved run with the current metrics; no search, no LLM. Runs saved before
+    seed sections were stored get them from `rows` (default: data/<dataset>.jsonl)."""
     result = json.loads(Path(path).read_text(encoding="utf-8"))
     if result["judge"] != {"model": judge.model, "prompt_version": judge.prompt_version}:
         raise ValueError(f"{path} was judged with {result['judge']}, not this judge")
@@ -228,16 +220,15 @@ def rescore(path: Path, judge: RelevanceJudge, store: LabelStore, index: ChunkIn
         for r in result["per_question"]:
             r.setdefault("seed_sections", seeds[r["id"]])
     result["rescored_at"] = datetime.now(timezone.utc).isoformat()
-    _score_and_save(result, judge, store, index, spans, Path(path), conn)
+    _score_and_save(result, judge, store, index, regions, Path(path), conn)
     return result
 
 
-def _score_and_save(result: dict, judge, store, index, spans, out_path: Path, conn) -> None:
+def _score_and_save(result: dict, judge, store, index, regions, out_path: Path, conn) -> None:
     for rec in result["per_question"]:
         if rec["answerable"]:
             labels = store.labels(rec["id"], judge.prompt_version, judge.model)
-            rel = pooled_relevant(labels, index, spans)
-            rec["scores"] = score_question(rec, rel, labels, index, spans)
+            rec["scores"] = score_question(rec, labels, index, regions)
             for name in METRICS:
                 tracing.score(rec.get("trace_id"), name, rec["scores"][name])
     result["metrics"] = aggregate(result["per_question"])

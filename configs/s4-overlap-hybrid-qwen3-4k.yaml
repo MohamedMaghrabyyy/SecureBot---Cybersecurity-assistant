@@ -1,0 +1,5 @@
+# Step 4 (2026-12-20, dev_v3): overlap + hybrid + Qwen3-Reranker-0.6B (local, GPU) on the top 30, 4k context.
+run: {step: 4, mode: retrieval}
+chunking: overlap
+retriever: hybrid
+rerank: {enabled: true, kind: qwen3, model: Qwen/Qwen3-Reranker-0.6B}

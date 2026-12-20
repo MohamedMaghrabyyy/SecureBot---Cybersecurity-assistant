@@ -1,5 +1,6 @@
 """Eval runner with fakes: a fixed retriever, the real RelevanceJudge over a fake OpenAI
-client (no API calls) and an in-memory label store. Metrics are checked by hand."""
+client (no API calls) and an in-memory label store. Metrics are checked by hand: context
+recall and MRR from seed sections, precision from the yes/no labels."""
 
 import json
 from types import SimpleNamespace
@@ -12,7 +13,8 @@ from securebot.retrieve.context import chunk_tokens
 from securebot.types import Candidate, Chunk
 
 # Sheet S: sections a [0,100), b [100,200), c [200,300), d [300,400)
-SPANS = {"S": [("S#a", 0, 100), ("S#b", 100, 200), ("S#c", 200, 300), ("S#d", 300, 400)]}
+REGIONS = {"S#a": ("S", 0, 100), "S#b": ("S", 100, 200), "S#c": ("S", 200, 300),
+           "S#d": ("S", 300, 400)}
 
 
 def chunk(cid, text, section, start, end):
@@ -90,7 +92,7 @@ def setup(tmp_path):
     budget = chunk_tokens(C1) + 1
     def run(**kw):
         return R.run_experiment("dev", cfg(budget), ROWS, FixedRetriever([C1, C2, C3]), judge,
-                                store, index, SPANS, results_dir=tmp_path, **kw)
+                                store, index, REGIONS, results_dir=tmp_path, **kw)
     return SimpleNamespace(client=client, store=store, judge=judge, index=index, run=run,
                            path=tmp_path / "dev" / "s1-toy.json")
 
@@ -100,16 +102,17 @@ def test_scores_match_hand_computed_values(setup):
     q = result["per_question"][0]
     assert q["context_chunk_ids"] == ["c1", "c2"]
     s = q["scores"]
-    # pool = {S#a, S#c} (c1, c3 judged relevant); context holds S#a, S#b
-    assert s["recall@budget"] == pytest.approx(1 / 2)
-    assert s["rr"] == pytest.approx(1.0)                       # ranked: a, b, c
-    assert s["ap@10"] == pytest.approx((1 / 1 + 2 / 3) / 2)
-    # c2 touches 10 chars of S#c but is not relevant, so it credits nothing
-    assert s["credited_sections"] == ["S#a"] and s["below_share_sections"] == []
-    assert s["seed_recall"] == 1.0                             # seed S#a is in the context
-    assert result["metrics"]["seed_recall"] == 1.0
+    assert s["context_recall"] == 1.0                          # seed S#a: c1 covers it
+    assert s["context_precision"] == pytest.approx(1 / 2)      # c1 relevant, c2 not
+    assert s["precision@5"] == pytest.approx(2 / 5)            # 3 ranked chunks, 2 relevant
+    assert s["precision@10"] == pytest.approx(2 / 10)
+    assert s["recall@5"] == s["recall@10"] == 1.0
+    assert s["ap@10"] == pytest.approx(1.0)                    # the one seed at rank 1
+    assert s["rr"] == pytest.approx(1.0)                       # c1, ranked first, covers S#a
+    assert (s["relevant_context_chunks"], s["context_chunks"]) == (1, 2)
     m = result["metrics"]
-    assert (m["recall@budget"], m["mrr"], m["n_answerable"], m["n_questions"]) == (0.5, 1.0, 1, 2)
+    assert (m["context_recall"], m["mrr"], m["map@10"], m["n_answerable"], m["n_questions"]) == (
+        1.0, 1.0, 1.0, 1, 2)
     assert m["by_type"]["direct"]["n"] == 1 and "unanswerable" not in m["by_type"]
 
 
@@ -134,29 +137,34 @@ def test_results_file_is_written_and_not_overwritten(setup):
         setup.run()
 
 
-def test_rescore_uses_the_grown_pool_without_new_calls(setup):
+def test_rescore_makes_no_calls(setup):
     setup.run()
-    # another run found S#d relevant for d001: the pool grows to {a, c, d}
-    setup.store.put("d001", chunk_hash(C4.text), "relevance_judge_v1", "judge-model", True)
     calls = len(setup.client.calls)
-    result = R.rescore(setup.path, setup.judge, setup.store, setup.index, SPANS)
-    assert result["per_question"][0]["scores"]["recall@budget"] == pytest.approx(1 / 3)
+    result = R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS)
+    assert result["per_question"][0]["scores"]["context_recall"] == 1.0
     assert len(setup.client.calls) == calls
     assert "rescored_at" in json.loads(setup.path.read_text(encoding="utf-8"))
+
+
+def test_missing_label_is_reported(setup):
+    setup.run()
+    setup.store.d.clear()
+    with pytest.raises(R.MissingLabelError):
+        R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS)
 
 
 def test_rescore_refuses_a_changed_chunk(setup):
     setup.run()
     changed = R.ChunkIndex.from_chunks([chunk("c1", "new text", "S#a", 0, 100), C2, C3, C4])
     with pytest.raises(RuntimeError, match="changed"):
-        R.rescore(setup.path, setup.judge, setup.store, changed, SPANS)
+        R.rescore(setup.path, setup.judge, setup.store, changed, REGIONS)
 
 
 def test_rescore_refuses_another_judge(setup):
     setup.run()
     setup.judge.model = "other-model"
     with pytest.raises(ValueError, match="judged with"):
-        R.rescore(setup.path, setup.judge, setup.store, setup.index, SPANS)
+        R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS)
 
 
 def test_end_to_end_mode_is_not_built_yet(setup):
@@ -164,7 +172,7 @@ def test_end_to_end_mode_is_not_built_yet(setup):
     c["run"]["mode"] = "end_to_end"
     with pytest.raises(NotImplementedError, match="M6"):
         R.run_experiment("dev", c, ROWS, FixedRetriever([C1]), setup.judge, setup.store,
-                         setup.index, SPANS)
+                         setup.index, REGIONS)
 
 
 def test_save_eval_run_writes_one_row():
@@ -188,45 +196,15 @@ def test_save_eval_run_writes_one_row():
         conn.close()
 
 
-# A fixed window over a sheet whose text matches the offsets: W spans S#a [0,100) by 70
-# chars and S#b [100,200) by 30. Only S#a's slice is relevant (it starts with REL), so S#b is
-# a rider: judged, not pooled, not credited.
-TEXT_A = "REL argon2id hashing " + "a" * 79          # 100 chars
-TEXT_B = "unrelated neighbour " + "b" * 80          # 100 chars
-W = Chunk(chunk_id="w1", strategy="fixed", sheet_id="S", section_ids=["S#a"], start_char=30,
-          end_char=130, token_count=1, has_code=False, prefix="",
-          text=(TEXT_A + TEXT_B)[30:130], parent_chunk_id=None)
-W = Chunk(**{**W.__dict__, "text": "REL " + W.text[4:]})  # the window itself reads relevant
-SLICE_A = W.text[:70]
-
-
-def test_window_slices_keep_riders_out_of_the_pool(tmp_path):
-    client, store = FakeClient(), DictStore()
-    judge = RelevanceJudge(client, store, cfg(0))
-    index = R.ChunkIndex.from_chunks([W])
-    result = R.run_experiment("dev", cfg(10_000), ROWS[:1], FixedRetriever([W]), judge, store,
-                              index, SPANS, results_dir=tmp_path)
-    assert len(client.calls) == 3                 # the window, then its two slices
-    s = result["per_question"][0]["scores"]
-    assert SLICE_A.startswith("REL")
-    assert s["pool_size"] == 1 and s["credited_sections"] == ["S#a"]
-    assert s["recall@budget"] == 1.0
-
-
-def test_label_run_backfills_slices_before_a_rescore(tmp_path):
-    client, store = FakeClient(), DictStore()
-    judge = RelevanceJudge(client, store, cfg(0))
-    index = R.ChunkIndex.from_chunks([W])
-    R.run_experiment("dev", cfg(10_000), ROWS[:1], FixedRetriever([W]), judge, store, index,
-                     SPANS, results_dir=tmp_path)
-    path = tmp_path / "dev" / "s1-toy.json"
-    for key in [k for k in store.d if k[1] != R.chunk_hash(W.text)]:
-        del store.d[key]                          # as if the run predates slice labels
-    from securebot.eval.slices import MissingLabelError
-    with pytest.raises(MissingLabelError):
-        R.rescore(path, judge, store, index, SPANS)
-    R.label_run(path, judge, ROWS, index, SPANS, workers=2)
-    assert R.rescore(path, judge, store, index, SPANS)["per_question"][0]["scores"]["pool_size"] == 1
+def test_label_run_moves_a_run_to_the_current_judge(setup):
+    setup.run()
+    saved = json.loads(setup.path.read_text(encoding="utf-8"))
+    saved["judge"]["prompt_version"] = "relevance_judge_v0"           # as judged with another prompt
+    setup.path.write_text(json.dumps(saved), encoding="utf-8")
+    with pytest.raises(ValueError, match="judged with"):
+        R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS)
+    R.label_run(setup.path, setup.judge, ROWS, setup.index, workers=2)
+    assert R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS)
 
 
 def test_rescore_fills_seed_sections_for_older_runs(setup):
@@ -236,5 +214,5 @@ def test_rescore_fills_seed_sections_for_older_runs(setup):
         del r["seed_sections"]                    # as saved before seed recall existed
     setup.path.write_text(json.dumps(saved), encoding="utf-8")
     rows = [{**ROWS[0], "seed_sections": ["S#d"]}, ROWS[1]]   # S#d is not in the context
-    result = R.rescore(setup.path, setup.judge, setup.store, setup.index, SPANS, rows=rows)
-    assert result["per_question"][0]["scores"]["seed_recall"] == 0.0
+    result = R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS, rows=rows)
+    assert result["per_question"][0]["scores"]["context_recall"] == 0.0

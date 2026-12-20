@@ -1,0 +1,5 @@
+# Step 4b: overlap + hybrid + a stronger cross-encoder (bge-reranker-base) on the top 30, after MiniLM-L6 lowered every metric but context precision (2026-12-20).
+run: {step: 4, mode: retrieval}
+chunking: overlap
+retriever: hybrid
+rerank: {enabled: true, kind: cross_encoder, model: BAAI/bge-reranker-base}

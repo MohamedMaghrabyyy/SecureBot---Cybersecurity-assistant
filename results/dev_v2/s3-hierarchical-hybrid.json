@@ -213,19 +213,16 @@
       "context_tokens": 4394,
       "trace_id": "086401e491dc0ba908bb418508970cd8",
       "scores": {
-        "recall@budget": 0.5,
-        "rr": 1.0,
-        "ap@10": 0.25,
-        "seed_recall": 0.0,
-        "credited_sections": [
-          "Authentication_Cheat_Sheet#recommended-process-if-the-user-does-not-have-multifactor-authentication-enabled",
-          "Authentication_Cheat_Sheet#recommended-process-if-the-user-has-multifactor-authentication-enabled",
-          "Choosing_and_Using_Security_Questions_Cheat_Sheet#forgotten-password-or-lost-mfa-token-flow",
-          "Email_Validation_and_Verification_Cheat_Sheet#recommendations_4",
-          "Input_Validation_Cheat_Sheet#host-and-forwarded-headers"
-        ],
-        "below_share_sections": [],
-        "pool_size": 10
+        "context_recall": 0.0,
+        "context_precision": 0.42857142857142855,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.4,
+        "precision@10": 0.2,
+        "rr": 0.0,
+        "ap@10": 0.0,
+        "relevant_context_chunks": 6,
+        "context_chunks": 14
       }
     },
     {
@@ -330,25 +327,16 @@
       "context_tokens": 4019,
       "trace_id": "498e577ee29a42a8f69e659d1ac9ad8a",
       "scores": {
-        "recall@budget": 0.17391304347826086,
-        "rr": 1.0,
-        "ap@10": 1.0,
-        "seed_recall": 1.0,
-        "credited_sections": [
-          "GraphQL_Cheat_Sheet#general-practices",
-          "Injection_Prevention_Cheat_Sheet#rule-1-perform-proper-input-validation",
-          "Input_Validation_Cheat_Sheet#allowlist-vs-denylist",
-          "LDAP_Injection_Prevention_Cheat_Sheet#allow-list-input-validation",
-          "NoSQL_Security_Cheat_Sheet#prevent-nosql-injection",
-          "Server_Side_Request_Forgery_Prevention_Cheat_Sheet#available-protections",
-          "Server_Side_Request_Forgery_Prevention_Cheat_Sheet#example",
-          "WebSocket_Security_Cheat_Sheet#origin-header-validation"
-        ],
-        "below_share_sections": [
-          "Server_Side_Request_Forgery_Prevention_Cheat_Sheet#example",
-          "WebSocket_Security_Cheat_Sheet#origin-header-validation"
-        ],
-        "pool_size": 46
+        "context_recall": 1.0,
+        "context_precision": 1.0,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "precision@5": 1.0,
+        "precision@10": 1.0,
+        "rr": 0.25,
+        "ap@10": 0.25,
+        "relevant_context_chunks": 8,
+        "context_chunks": 8
       }
     },
     {
@@ -445,21 +433,16 @@
       "context_tokens": 4005,
       "trace_id": "6e9b626fc6672ddb43590565f5839010",
       "scores": {
-        "recall@budget": 0.19047619047619047,
-        "rr": 0.5,
-        "ap@10": 0.4163095238095238,
-        "seed_recall": 0.0,
-        "credited_sections": [
-          "Kubernetes_Security_Cheat_Sheet#limiting-access-to-the-primary-etcd-instance",
-          "Kubernetes_Security_Cheat_Sheet#restricting-access-to-etcd-important",
-          "Kubernetes_Security_Cheat_Sheet#securing-a-managed-kubernetes-service-on-a-cloud-provider",
-          "Kubernetes_Security_Cheat_Sheet#securing-cluster-web-uis"
-        ],
-        "below_share_sections": [
-          "Kubernetes_Security_Cheat_Sheet#limiting-access-to-the-primary-etcd-instance",
-          "Kubernetes_Security_Cheat_Sheet#restricting-access-to-etcd-important"
-        ],
-        "pool_size": 21
+        "context_recall": 0.0,
+        "context_precision": 0.2857142857142857,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.4,
+        "precision@10": 0.4,
+        "rr": 0.0,
+        "ap@10": 0.0,
+        "relevant_context_chunks": 2,
+        "context_chunks": 7
       }
     },
     {
@@ -578,18 +561,16 @@
       "context_tokens": 4702,
       "trace_id": "a9a6a813b445a1af2475353e530ec632",
       "scores": {
-        "recall@budget": 0.5,
+        "context_recall": 1.0,
+        "context_precision": 0.3076923076923077,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "precision@5": 0.4,
+        "precision@10": 0.6,
         "rr": 1.0,
-        "ap@10": 0.34226190476190477,
-        "seed_recall": 1.0,
-        "credited_sections": [
-          "Server_Side_Template_Injection_Prevention_Cheat_Sheet#find-vulnerable-template-code",
-          "Server_Side_Template_Injection_Prevention_Cheat_Sheet#introduction",
-          "Server_Side_Template_Injection_Prevention_Cheat_Sheet#keep-the-render-context-minimal",
-          "Server_Side_Template_Injection_Prevention_Cheat_Sheet#treat-templates-as-code"
-        ],
-        "below_share_sections": [],
-        "pool_size": 8
+        "ap@10": 1.0,
+        "relevant_context_chunks": 4,
+        "context_chunks": 13
       }
     },
     {
@@ -702,42 +683,16 @@
       "context_tokens": 4204,
       "trace_id": "f93c65342c834a24688d2b66e4b642ac",
       "scores": {
-        "recall@budget": 0.9444444444444444,
-        "rr": 1.0,
-        "ap@10": 0.569047619047619,
-        "seed_recall": 1.0,
-        "credited_sections": [
-          "DOM_Clobbering_Prevention_Cheat_Sheet#1-html-sanitization",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#10-apply-browser-feature-detection",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#11-limit-variables-to-local-scope",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#13-use-object-oriented-programming-techniques-like-encapsulation",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#2-content-security-policy",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#4-validate-all-inputs-to-dom-tree",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#5-use-explicit-variable-declarations",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#6-do-not-use-document-and-window-for-global-variables",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#7-do-not-trust-document-built-in-apis-before-validation",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#8-enforce-type-checking",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#background",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#dompurify-sanitizer",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#example-attack-1",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#example-attack-2",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#introduction",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#sanitizer-api",
-          "React_Security_Cheat_Sheet#avoid-unsafe-html-injection-with-dangerouslysetinnerhtml"
-        ],
-        "below_share_sections": [
-          "DOM_Clobbering_Prevention_Cheat_Sheet#10-apply-browser-feature-detection",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#11-limit-variables-to-local-scope",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#13-use-object-oriented-programming-techniques-like-encapsulation",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#4-validate-all-inputs-to-dom-tree",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#5-use-explicit-variable-declarations",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#6-do-not-use-document-and-window-for-global-variables",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#8-enforce-type-checking",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#dompurify-sanitizer",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#example-attack-1",
-          "DOM_Clobbering_Prevention_Cheat_Sheet#example-attack-2"
-        ],
-        "pool_size": 18
+        "context_recall": 1.0,
+        "context_precision": 0.6,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "precision@5": 0.8,
+        "precision@10": 0.6,
+        "rr": 0.25,
+        "ap@10": 0.25,
+        "relevant_context_chunks": 6,
+        "context_chunks": 10
       }
     },
     {
@@ -851,22 +806,16 @@
       "context_tokens": 4271,
       "trace_id": "8b7d3198e0ca656624f81d56afbec3ae",
       "scores": {
-        "recall@budget": 0.5714285714285714,
-        "rr": 1.0,
-        "ap@10": 0.39464285714285713,
-        "seed_recall": 1.0,
-        "credited_sections": [
-          "Third_Party_Payment_Gateway_Integration_Cheat_Sheet#2-redirect-to-webhook",
-          "Third_Party_Payment_Gateway_Integration_Cheat_Sheet#references",
-          "Webhook_Security_Cheat_Sheet#additional-authentication-defense-in-depth",
-          "Webhook_Security_Cheat_Sheet#quick-reference-checklist",
-          "Webhook_Security_Cheat_Sheet#replay-attack-protection",
-          "Webhook_Security_Cheat_Sheet#security-testing",
-          "Webhook_Security_Cheat_Sheet#signature-verification",
-          "Webhook_Security_Cheat_Sheet#transport-security"
-        ],
-        "below_share_sections": [],
-        "pool_size": 14
+        "context_recall": 1.0,
+        "context_precision": 0.5714285714285714,
+        "recall@5": 0.0,
+        "recall@10": 1.0,
+        "precision@5": 0.6,
+        "precision@10": 0.4,
+        "rr": 0.1111111111111111,
+        "ap@10": 0.1111111111111111,
+        "relevant_context_chunks": 8,
+        "context_chunks": 14
       }
     },
     {
@@ -969,16 +918,16 @@
       "context_tokens": 4777,
       "trace_id": "dfbb6142bd81f1d508ef67335c83ec58",
       "scores": {
-        "recall@budget": 0.15384615384615385,
-        "rr": 0.5,
-        "ap@10": 0.1,
-        "seed_recall": 0.0,
-        "credited_sections": [
-          "Authorization_Cheat_Sheet#ensure-lookup-ids-are-not-accessible-even-when-guessed-or-cannot-be-tampered-with",
-          "Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet#examples"
-        ],
-        "below_share_sections": [],
-        "pool_size": 13
+        "context_recall": 0.0,
+        "context_precision": 0.2857142857142857,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.4,
+        "precision@10": 0.2,
+        "rr": 0.0,
+        "ap@10": 0.0,
+        "relevant_context_chunks": 2,
+        "context_chunks": 7
       }
     },
     {
@@ -1089,24 +1038,16 @@
       "context_tokens": 4112,
       "trace_id": "7800caed16248268ee4fd1ad3c2e13f2",
       "scores": {
-        "recall@budget": 0.2962962962962963,
-        "rr": 1.0,
-        "ap@10": 0.7327777777777778,
-        "seed_recall": 0.5,
-        "credited_sections": [
-          "Automotive_Security_Cheat_Sheet#restrict-access-and-protect-data",
-          "Cryptographic_Storage_Cheat_Sheet#encrypting-stored-keys",
-          "Cryptographic_Storage_Cheat_Sheet#separation-of-keys-and-data",
-          "HTML5_Security_Cheat_Sheet#client-side-databases",
-          "Key_Management_Cheat_Sheet#storage",
-          "Secrets_Management_Cheat_Sheet#73-where-to-store-the-encryption-keys",
-          "Secrets_Management_Cheat_Sheet#74-encryption-as-a-service-eaas",
-          "Symfony_Cheat_Sheet#sensitive-data"
-        ],
-        "below_share_sections": [
-          "Secrets_Management_Cheat_Sheet#74-encryption-as-a-service-eaas"
-        ],
-        "pool_size": 27
+        "context_recall": 0.5,
+        "context_precision": 0.7272727272727273,
+        "recall@5": 0.5,
+        "recall@10": 0.5,
+        "precision@5": 1.0,
+        "precision@10": 0.8,
+        "rr": 0.25,
+        "ap@10": 0.125,
+        "relevant_context_chunks": 8,
+        "context_chunks": 11
       }
     },
     {
@@ -1217,22 +1158,16 @@
       "context_tokens": 4271,
       "trace_id": "d7077b2354d3800aa259183fe5b49c45",
       "scores": {
-        "recall@budget": 0.2,
-        "rr": 1.0,
-        "ap@10": 0.4822222222222222,
-        "seed_recall": 0.0,
-        "credited_sections": [
-          "Authentication_Cheat_Sheet#oidc-implementation-guidance",
-          "MCP_Security_Cheat_Sheet#6-authentication-authorization-transport-security",
-          "Microservices_Security_Cheat_Sheet#token-based",
-          "OAuth2_Cheat_Sheet#pop-mechanisms-comparison",
-          "OAuth2_Cheat_Sheet#terminology",
-          "REST_Assessment_Cheat_Sheet#jwt-and-oauth2-assessment"
-        ],
-        "below_share_sections": [
-          "Authentication_Cheat_Sheet#oidc-implementation-guidance"
-        ],
-        "pool_size": 30
+        "context_recall": 0.0,
+        "context_precision": 0.6666666666666666,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.6,
+        "precision@10": 0.5,
+        "rr": 0.0,
+        "ap@10": 0.0,
+        "relevant_context_chunks": 6,
+        "context_chunks": 9
       }
     },
     {
@@ -1334,15 +1269,16 @@
       "context_tokens": 4001,
       "trace_id": "edb7f93308c53431fc9836b98f61c204",
       "scores": {
-        "recall@budget": 0.3333333333333333,
+        "context_recall": 1.0,
+        "context_precision": 0.1111111111111111,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "precision@5": 0.4,
+        "precision@10": 0.2,
         "rr": 1.0,
-        "ap@10": 0.3333333333333333,
-        "seed_recall": 1.0,
-        "credited_sections": [
-          "Docker_Security_Cheat_Sheet#rule-8-set-filesystem-and-volumes-to-read-only"
-        ],
-        "below_share_sections": [],
-        "pool_size": 3
+        "ap@10": 1.0,
+        "relevant_context_chunks": 1,
+        "context_chunks": 9
       }
     },
     {
@@ -1455,23 +1391,16 @@
       "context_tokens": 4085,
       "trace_id": "a2028cc6d4c6f35aba3495dfac6c6956",
       "scores": {
-        "recall@budget": 0.2222222222222222,
-        "rr": 1.0,
-        "ap@10": 0.4291666666666666,
-        "seed_recall": 0.0,
-        "credited_sections": [
-          "DotNet_Security_Cheat_Sheet#configuration-and-deployment",
-          "GraphQL_Cheat_Sheet#dont-return-excessive-errors",
-          "GraphQL_Cheat_Sheet#secure-configurations",
-          "Nodejs_Security_Cheat_Sheet#handle-uncaughtexception",
-          "Symfony_Cheat_Sheet#error-handling-disclosure",
-          "Webhook_Security_Cheat_Sheet#fail-securely"
-        ],
-        "below_share_sections": [
-          "GraphQL_Cheat_Sheet#dont-return-excessive-errors",
-          "GraphQL_Cheat_Sheet#secure-configurations"
-        ],
-        "pool_size": 27
+        "context_recall": 0.0,
+        "context_precision": 0.5555555555555556,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.4,
+        "precision@10": 0.5,
+        "rr": 0.0,
+        "ap@10": 0.0,
+        "relevant_context_chunks": 5,
+        "context_chunks": 9
       }
     },
     {
@@ -1578,23 +1507,16 @@
       "context_tokens": 4042,
       "trace_id": "7067a54115a6fdef221c6e9d0456fc47",
       "scores": {
-        "recall@budget": 0.21212121212121213,
-        "rr": 1.0,
-        "ap@10": 0.6557142857142857,
-        "seed_recall": 0.0,
-        "credited_sections": [
-          "Django_REST_Framework_Cheat_Sheet#api42019-lack-of-resources-rate-limiting",
-          "GraphQL_Cheat_Sheet#batching-attacks",
-          "GraphQL_Cheat_Sheet#mitigating-batching-attacks",
-          "GraphQL_Cheat_Sheet#rate-limiting",
-          "Multi_Tenant_Security_Cheat_Sheet#api-security-rate-limiting",
-          "REST_Security_Cheat_Sheet#api-keys",
-          "Webhook_Security_Cheat_Sheet#rate-limiting"
-        ],
-        "below_share_sections": [
-          "GraphQL_Cheat_Sheet#rate-limiting"
-        ],
-        "pool_size": 33
+        "context_recall": 0.0,
+        "context_precision": 0.75,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 1.0,
+        "precision@10": 0.7,
+        "rr": 0.0,
+        "ap@10": 0.0,
+        "relevant_context_chunks": 6,
+        "context_chunks": 8
       }
     },
     {
@@ -1908,63 +1830,89 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.35817345563722375,
-    "seed_recall": 0.4583333333333333,
-    "mrr": 0.9166666666666666,
-    "map@10": 0.4754563492063492,
+    "context_recall": 0.4583333333333333,
+    "context_precision": 0.5241439116439116,
+    "recall@5": 0.375,
+    "recall@10": 0.4583333333333333,
+    "precision@5": 0.6166666666666667,
+    "precision@10": 0.5083333333333333,
+    "mrr": 0.23842592592592593,
+    "map@10": 0.22800925925925927,
     "n_questions": 15,
     "n_answerable": 12,
-    "below_share_total": 19,
-    "questions_with_below_share": 7,
     "context_tokens_mean": 4240.25,
     "context_tokens_max": 4777,
     "latency_ms_mean": 326.73333333333335,
     "by_type": {
       "concept": {
         "n": 2,
-        "recall@budget": 0.7222222222222222,
-        "mrr": 1.0,
-        "map@10": 0.4556547619047619,
-        "seed_recall": 1.0
+        "context_recall": 1.0,
+        "context_precision": 0.45384615384615384,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "precision@5": 0.6000000000000001,
+        "precision@10": 0.6,
+        "mrr": 0.625,
+        "map@10": 0.625
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.24814814814814815,
-        "mrr": 1.0,
-        "map@10": 0.6074999999999999,
-        "seed_recall": 0.25
+        "context_recall": 0.25,
+        "context_precision": 0.696969696969697,
+        "recall@5": 0.25,
+        "recall@10": 0.25,
+        "precision@5": 0.8,
+        "precision@10": 0.65,
+        "mrr": 0.125,
+        "map@10": 0.0625
       },
       "direct": {
         "n": 3,
-        "recall@budget": 0.2881297446514838,
-        "mrr": 0.8333333333333334,
-        "map@10": 0.5554365079365079,
-        "seed_recall": 0.3333333333333333
+        "context_recall": 0.3333333333333333,
+        "context_precision": 0.5714285714285714,
+        "recall@5": 0.3333333333333333,
+        "recall@10": 0.3333333333333333,
+        "precision@5": 0.6,
+        "precision@10": 0.5333333333333333,
+        "mrr": 0.08333333333333333,
+        "map@10": 0.08333333333333333
       },
       "exact_term": {
         "n": 1,
-        "recall@budget": 0.3333333333333333,
+        "context_recall": 1.0,
+        "context_precision": 0.1111111111111111,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "precision@5": 0.4,
+        "precision@10": 0.2,
         "mrr": 1.0,
-        "map@10": 0.3333333333333333,
-        "seed_recall": 1.0
+        "map@10": 1.0
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.21717171717171718,
-        "mrr": 1.0,
-        "map@10": 0.5424404761904762,
-        "seed_recall": 0.0
+        "context_recall": 0.0,
+        "context_precision": 0.6527777777777778,
+        "recall@5": 0.0,
+        "recall@10": 0.0,
+        "precision@5": 0.7,
+        "precision@10": 0.6,
+        "mrr": 0.0,
+        "map@10": 0.0
       },
       "scenario": {
         "n": 2,
-        "recall@budget": 0.3626373626373626,
-        "mrr": 0.75,
-        "map@10": 0.24732142857142858,
-        "seed_recall": 0.5
+        "context_recall": 0.5,
+        "context_precision": 0.42857142857142855,
+        "recall@5": 0.0,
+        "recall@10": 0.5,
+        "precision@5": 0.5,
+        "precision@10": 0.30000000000000004,
+        "mrr": 0.05555555555555555,
+        "map@10": 0.05555555555555555
       }
     }
   },
-  "rescored_at": "2026-12-20T09:44:25.382940+00:00",
+  "rescored_at": "2026-12-20T17:10:37.495344+00:00",
   "langfuse": {
     "run_name": "s3-hierarchical-hybrid (scored 2026-12-20 09:44 UTC)",
     "scored_at": "2026-12-20T09:44:25.382940+00:00",

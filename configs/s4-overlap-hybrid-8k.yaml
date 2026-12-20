@@ -1,0 +1,6 @@
+# Step 4 (2026-12-20, dev_v3): context size x reranker on overlap + hybrid.
+run: {step: 4, mode: retrieval}
+chunking: overlap
+retriever: hybrid
+context_token_budget: 8000
+rerank: {enabled: false}

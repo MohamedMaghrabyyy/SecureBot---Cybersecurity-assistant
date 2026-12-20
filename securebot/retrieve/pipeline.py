@@ -14,7 +14,7 @@ from securebot.retrieve.dense import DenseRetriever
 from securebot.retrieve.filters import resolve_filters
 from securebot.retrieve.fusion import rrf
 from securebot.retrieve.keyword import KeywordRetriever
-from securebot.retrieve.rerank import Reranker
+from securebot.retrieve.rerank import make_reranker
 from securebot.types import Candidate, Chunk
 
 SEARCH_STRATEGY = {"fixed": "fixed", "overlap": "overlap", "structure": "structure",
@@ -37,7 +37,7 @@ class Retriever:
         self.cfg = cfg
         self.keyword = KeywordRetriever(chunks, cfg) if cfg["retriever"] != "dense" else None
         self.dense = dense
-        self.reranker = (reranker or Reranker(cfg)) if cfg["rerank"]["enabled"] else None
+        self.reranker = (reranker or make_reranker(cfg)) if cfg["rerank"]["enabled"] else None
         self.parents = {p.chunk_id: p for p in parents or []}
 
     @classmethod
@@ -60,7 +60,7 @@ class Retriever:
             dense = DenseRetriever(chunks, cfg, embedder, conn)
         reranker = None
         if cfg["rerank"]["enabled"]:
-            reranker = Reranker(cfg)
+            reranker = make_reranker(cfg)
             reranker.warm_up()  # load before any question is timed
         return cls(cfg, chunks, parents, dense, reranker)
 
