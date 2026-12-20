@@ -1,0 +1,5 @@
+# Step 4: the chosen setup (fixed + hybrid, design.md §9.3 step 3) + cross-encoder reranker on the top 30. Decides: keep the reranker?
+run: {step: 4, mode: retrieval}
+chunking: fixed
+retriever: hybrid
+rerank: {enabled: true}

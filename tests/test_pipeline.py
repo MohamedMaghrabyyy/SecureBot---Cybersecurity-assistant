@@ -44,8 +44,6 @@ def test_auto_filter_applies_inside_retrieve():
 
 
 @pytest.mark.parametrize("over,msg", [
-    ({"retriever": "dense", "rerank": {"enabled": True}}, "M4"),
-    ({"rerank": {"enabled": True}}, "M4"),
     ({"query_transform": "hyde"}, "M5"),
 ])
 def test_unbuilt_stages_raise_instead_of_running_something_else(over, msg):
@@ -107,3 +105,35 @@ def test_hybrid_keeps_fusion_top_n_and_passes_filters_to_both():
         .retrieve("csrf token in Django")
     assert len(cands) == 1 and cands[0].chunk.chunk_id in {"g", "dj"}
     assert "allowed_framework_sheets" in dense.filters[0]
+
+
+class FakeReranker:
+    """Scores a chunk by its position in `preferred` (first = best); records its calls."""
+    model_name, top_n = "fake-cross-encoder", 2
+
+    def __init__(self, preferred):
+        self.preferred, self.questions = preferred, []
+
+    def rerank(self, question, candidates):
+        from securebot.retrieve.rerank import Reranker
+        self.questions.append(question)
+        r = Reranker({"rerank": {"model": self.model_name, "top_n": self.top_n}}, model=self)
+        return r.rerank(question, candidates)
+
+    def predict(self, pairs, show_progress_bar=False):
+        return [len(self.preferred) - self.preferred.index(t) if t in self.preferred else 0.0
+                for _, t in pairs]
+
+
+def test_reranker_reorders_the_candidates_with_the_original_question():
+    plain = Retriever(cfg(auto_framework_filter=False), CHUNKS).retrieve("csrf token")
+    first, second = plain[0].chunk, plain[1].chunk
+    fake = FakeReranker([second.text, first.text])          # prefers the second one
+    r = Retriever(cfg(auto_framework_filter=False, rerank={"enabled": True, "top_n": 2}),
+                  CHUNKS, reranker=fake)
+    cands = r.retrieve("csrf token")
+    assert fake.questions == ["csrf token"]
+    assert [c.chunk.chunk_id for c in cands[:2]] == [second.chunk_id, first.chunk_id]
+    assert cands[0].scores["rerank_rank"] == 1 and "bm25_rank" in cands[0].scores
+    assert [c.chunk.chunk_id for c in cands[2:]] == [c.chunk.chunk_id for c in plain[2:]]
+    assert all("rerank" not in c.scores for c in cands[2:])   # beyond top_n: untouched

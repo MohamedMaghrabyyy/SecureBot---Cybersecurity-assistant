@@ -1,9 +1,8 @@
 """The retrieval pipeline (design.md §6), as far as it is built.
 
-Built: `retriever: bm25` (M2), `dense` (M3, exact kNN in pgvector) and `hybrid` (M3: both
-lists fused with RRF, top `fusion_top_n` kept); no reranker, no query transform. The reranker
-and the transforms arrive in M4-M5; asking for them now raises instead of quietly running
-something else.
+Built: `retriever: bm25` (M2), `dense` (M3) and `hybrid` (M3: both lists fused with RRF, top
+`fusion_top_n` kept), then the cross-encoder reranker when `rerank.enabled` (M4). Query
+transforms arrive in M5; asking for them now raises instead of quietly running something else.
 
 Ranked results are hierarchical *children* for chunking D; context assembly turns them into
 parents (`self.parents`).
@@ -15,6 +14,7 @@ from securebot.retrieve.dense import DenseRetriever
 from securebot.retrieve.filters import resolve_filters
 from securebot.retrieve.fusion import rrf
 from securebot.retrieve.keyword import KeywordRetriever
+from securebot.retrieve.rerank import Reranker
 from securebot.types import Candidate, Chunk
 
 SEARCH_STRATEGY = {"fixed": "fixed", "overlap": "overlap", "structure": "structure",
@@ -23,13 +23,12 @@ SEARCH_STRATEGY = {"fixed": "fixed", "overlap": "overlap", "structure": "structu
 
 class Retriever:
     def __init__(self, cfg: dict, chunks: list[Chunk], parents: list[Chunk] | None = None,
-                 dense=None):
+                 dense=None, reranker=None):
         """`dense` searches embeddings (a DenseRetriever; a fake in tests); required for
-        `retriever: dense`."""
+        `retriever: dense` and `hybrid`. `reranker` reorders the candidates when
+        `rerank.enabled` (built from config when not given; a fake in tests)."""
         if cfg["retriever"] not in ("bm25", "dense", "hybrid"):
             raise ValueError(f"unknown retriever {cfg['retriever']!r}")
-        if cfg["rerank"]["enabled"]:
-            raise NotImplementedError("the reranker arrives in M4; set rerank.enabled: false")
         if cfg["query_transform"] != "none":
             raise NotImplementedError("query transforms arrive in M5; set query_transform: none")
         if cfg["retriever"] in ("dense", "hybrid") and dense is None:
@@ -38,6 +37,7 @@ class Retriever:
         self.cfg = cfg
         self.keyword = KeywordRetriever(chunks, cfg) if cfg["retriever"] != "dense" else None
         self.dense = dense
+        self.reranker = (reranker or Reranker(cfg)) if cfg["rerank"]["enabled"] else None
         self.parents = {p.chunk_id: p for p in parents or []}
 
     @classmethod
@@ -58,11 +58,16 @@ class Retriever:
             embedder = Embedder(cfg)
             embedder.warm_up()  # load before any question is timed, as a server would
             dense = DenseRetriever(chunks, cfg, embedder, conn)
-        return cls(cfg, chunks, parents, dense)
+        reranker = None
+        if cfg["rerank"]["enabled"]:
+            reranker = Reranker(cfg)
+            reranker.warm_up()  # load before any question is timed
+        return cls(cfg, chunks, parents, dense, reranker)
 
     def retrieve(self, question: str, filters: dict | None = None) -> list[Candidate]:
         """Ranked candidates, best first: at most candidates_per_list for one retriever,
-        fusion_top_n for hybrid. The auto-filter is added here (resolve_filters is idempotent, so passing resolved filters is fine)."""
+        fusion_top_n for hybrid; reranked when the reranker is on. The auto-filter is added
+        here (resolve_filters is idempotent, so passing resolved filters is fine)."""
         k = self.cfg["candidates_per_list"]
         resolved = resolve_filters(question, filters, self.cfg)
         lists = {}
@@ -74,9 +79,19 @@ class Retriever:
                                           search=getattr(self.dense, "search_method", "exact"))
         if self.cfg["retriever"] != "hybrid":
             (name, hits), = lists.items()
-            return [Candidate(chunk=c, scores={name: score, f"{name}_rank": rank})
-                    for rank, (c, score) in enumerate(hits, 1)]
-        return self._fuse(lists)
+            cands = [Candidate(chunk=c, scores={name: score, f"{name}_rank": rank})
+                     for rank, (c, score) in enumerate(hits, 1)]
+        else:
+            cands = self._fuse(lists)
+        if self.reranker is None:
+            return cands
+        with tracing.span("rerank", model=self.reranker.model_name,
+                          top_n=self.reranker.top_n) as s:
+            # always the user's original question (design §6 step 5)
+            cands = self.reranker.rerank(question, cands)
+            s.update(output=[[c.chunk.chunk_id, round(c.scores.get("rerank", 0.0), 4)]
+                             for c in cands[:self.reranker.top_n]])
+        return cands
 
     def _search(self, name: str, searcher, question: str, k: int, filters, **attrs):
         with tracing.span(name, k=k, filters=filters, **attrs) as s:
