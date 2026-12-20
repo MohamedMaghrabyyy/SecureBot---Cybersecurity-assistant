@@ -1,0 +1,522 @@
+{
+ "dataset": "dev_v2",
+ "seed": 20261220,
+ "labels_in_pool": 1788,
+ "note": "15 relevant + 15 not-relevant labels drawn at random from relevance_labels (dev_v2 questions, prompt relevance_judge_v1, gpt-6-luna); verdicts by Claude, 2026-12-20",
+ "items": [
+  {
+   "n": 1,
+   "question_id": "d004",
+   "question": "What is server-side template injection?",
+   "answerable": true,
+   "reference_answer": "SSTI happens when a template engine evaluates untrusted input as template code instead of data, which can expose data or lead to remote code execution.",
+   "kind": "chunk",
+   "chunk_id": "structure-002709",
+   "sections": [
+    "Secure_Code_Review_Cheat_Sheet#authorization"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "ca3be4a139db3a24a5d41fccadaf1b32224894bb1a3f772e2555697c90b8bcd9",
+   "text": "### Authorization\n\n- [ ] **Server-side enforcement**: All access controls enforced server-side\n- [ ] **Fail-safe defaults**: Default deny access policy\n- [ ] **IDOR prevention**: Proper authorization for resource access (see [Insecure Direct Object Reference Prevention Cheat Sheet](Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.md))\n- [ ] **Function-level controls**: Administrative functions properly protected\n- [ ] **Role validation**: Role assignments cannot be manipulated\n- [ ] **Privilege escalation**: Horizontal and vertical escalation prevented\n- [ ] **Centralized decisions**: Access control logic centralized\n- [ ] **Post-authentication checks**: Authorization verified after authentication",
+   "my_verdict": "agree",
+   "reason": "authorization checklist, nothing on SSTI"
+  },
+  {
+   "n": 2,
+   "question_id": "d012",
+   "question": "One client keeps hammering our API with requests. How do we limit them?",
+   "answerable": true,
+   "reference_answer": "Apply rate limiting on several keys (IP, session, authenticated identity, endpoint) using a token-bucket or sliding-window algorithm rather than fixed windows.",
+   "kind": "chunk",
+   "chunk_id": "fixed-000367",
+   "sections": [
+    "Cross-Site_Request_Forgery_Prevention_Cheat_Sheet#client-side-csrf-mitigation-techniques"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "ddee5030ffcc6af288bac62ab8a512b8e9bdeabe7a424da2c59dbaa78dcbd8cb",
+   "text": ".pdf).\n\n### Client-side CSRF Mitigation Techniques\n\n**Independent Requests:** Client-side CSRF can be prevented when asynchronous requests cannot be generated via attacker controllable inputs, such as the [URL](https://developer.mozilla.org/en-US/docs/Web/API/Window/location), [window name](https://developer.mozilla.org/en-US/docs/Web/API/Window/name), [document referrer](https://developer.mozilla.org/en-US/docs/Web/API/Document/referrer), and [postMessages](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage), to name only a few examples.\n\n**Input Validation:** Achieving complete isolation between inputs and request parameters may not always be possible depending on the context and functionality. In these cases, input validation checks has to be implemented. These checks should strictly assess the format and choice of the values of the request parameters and decide whether they can only be used in non-state-changing operations (e.g., only allow GET requests and endpoints starting with a predefined prefix).\n\n**Predefined Request Data:** Another mitigation technique is to store a list of predefined, safe request data in the JavaScript code (e.g., combinations of endpoints, request methods and other parameters that are safe to be replayed). The program can then use a switch parameter in the URL fragment to decide which entry of the list should each JavaScript function use.\n\n## Defense In Depth Techniques\n\n### SameSite (Cookie Attribute)\n\n`SameSite` is",
+   "my_verdict": "agree",
+   "reason": "client-side CSRF, not rate limiting"
+  },
+  {
+   "n": 3,
+   "question_id": "d009",
+   "question": "What should an API check about an OAuth access token before accepting it?",
+   "answerable": true,
+   "reference_answer": "Check that the token was issued for this resource server (audience) by the expected issuer and that its privileges are the minimum needed; rejecting tokens meant for other recipients prevents substitution attacks.",
+   "kind": "chunk",
+   "chunk_id": "hier_parent-001909",
+   "sections": [
+    "REST_Security_Cheat_Sheet#jwt"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "cd7a57fef4a1524de4b375d63b0ccda2e5fff234609a659e9b59be9e294d2ea5",
+   "text": "## JWT\n\nThere seems to be a convergence towards using [JSON Web Tokens](https://tools.ietf.org/html/rfc7519) (JWT) as the format for security tokens. JWTs are JSON data structures containing a set of claims that can be used for access control decisions. A cryptographic signature or message authentication code (MAC) can be used to protect the integrity of the JWT.\n\n- Ensure JWTs are integrity protected by either a signature or a MAC. Do not allow the unsecured JWTs: `{\"alg\":\"none\"}`.\n    - See [here](https://tools.ietf.org/html/rfc7519#section-6.1)\n- In general, signatures should be preferred over MACs for integrity protection of JWTs.\n\nIf MACs are used for integrity protection, every service that is able to validate JWTs can also create new JWTs using the same key. This means that all services using the same key have to mutually trust each other. Another consequence of this is that a compromise of any service also compromises all other services sharing the same key. See [here](https://tools.ietf.org/html/rfc7515#section-10.5) for additional information.\n\nThe relying party or token consumer validates a JWT by verifying its integrity and claims contained.\n\n- A relying party must verify the integrity of the JWT based on its own configuration or hard-coded logic. It must not rely on the information of the JWT header to select the verification algorithm. See [here](https://www.chosenplaintext.ca/2015/03/31/jwt-algorithm-confusion.html) and [here](https://www.youtube.com/watch?v=bW5pS4e_MX8>)\n\nFor JWTs used for API access control, require and validate `iss`, `aud`, and `exp` by default; these claims are mandatory for tokens conforming to [RFC 9068, Section 2.2](https://www.rfc-editor.org/rfc/rfc9068.html#section-2.2). Require and validate any additional claims that the token profile makes mandatory. Check:\n\n- `iss` or issuer - is this a trusted issuer? Is it the expected owner of the signing key?\n- `aud` or audience - is the relying party in the target audience for this JWT?\n- `exp` or expiration time - is the current time before the end of the validity period of this token?\n- `nbf` or not before time - if present, is the current time at or after the start of the token's validity period? This claim is optional in [RFC 7519, Section 4.1.5](https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1.5); require it if the token profile requires it.\n\nAs JWTs contain details of the authenticated entity (user etc.) a disconnect can occur between the JWT and the current state of the users session, for example, if the session is terminated earlier than the expiration time due to an explicit logout or an idle timeout. When an explicit session termination event occurs, a unique, server-issued identifier (the `jti` claim, optionally combined with `aud`) should be submitted to a denylist on the API which will invalidate that JWT for any requests until the expiration of the token. See the [JSON_Web_Token_Cheat_Sheet](JSON_Web_Token_Cheat_Sheet.md#jwt-denylist) for further details.\n\n",
+   "my_verdict": "agree",
+   "reason": "JWT section: validate iss and aud, exactly the answer"
+  },
+  {
+   "n": 4,
+   "question_id": "d010",
+   "question": "What does docker run --read-only do?",
+   "answerable": true,
+   "reference_answer": "It runs the container with a read-only root filesystem; combine it with --tmpfs for temporary writes and mount volumes read-only with :ro when possible.",
+   "kind": "chunk",
+   "chunk_id": "fixed-001038",
+   "sections": [
+    "NodeJS_Docker_Cheat_Sheet#9-keeping-unnecessary-files-out-of-your-nodejs-docker-images"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "fbe125692c4e2b21a316879c928cf9cb664eb9fc9443bd62231b7d27feadcb10",
+   "text": "s Docker images\n\nYou have a `.gitignore` file to avoid polluting the git repository with unnecessary files, and potentially sensitive files too, right? The same applies to Docker images.\n\nDocker has a `.dockerignore` which will ensure it skips sending any glob pattern matches inside it to the Docker daemon. Here is a list of files to give you an idea of what you might be putting into your Docker image that we’d ideally want to avoid:\n\n    .dockerignore\n    node_modules\n    npm-debug.log\n    Dockerfile\n    .git\n    .gitignore\n\nAs you can see, the `node_modules/` is actually quite important to skip because if we hadn’t ignored it, then the simplistic Dockerfile version that we started with would have caused the local `node_modules/` folder to be copied over to the container as-is.\n\n    FROM node@sha256:b2da3316acdc2bec442190a1fe10dc094e7ba4121d029cb32075ff59bb27390a\n    WORKDIR /usr/src/app\n    COPY . /usr/src/app\n    RUN npm ci\n    CMD \"npm\" \"start\"\n\nIn fact, it’s even more important to have a `.dockerignore` file when you are practicing multi-stage Docker builds. To refresh your memory on how the 2nd stage Docker build looks like:\n\n    # --------------> The production image\n    FROM node:lts-alpine\n    RUN apk add dumb-init\n    ENV NODE_ENV production\n    USER node\n    WORKDIR /usr/src/app\n    COPY --chown=node:node --from=build /usr/src/",
+   "my_verdict": "agree",
+   "reason": ".dockerignore, not --read-only"
+  },
+  {
+   "n": 5,
+   "question_id": "d007",
+   "question": "Users can see other people's invoices by changing the number in the URL. What's wrong?",
+   "answerable": true,
+   "reference_answer": "It's an IDOR: an object-level authorization check is missing. Check on every access that the user may see that object, for example by looking it up only within the current user's records; complex IDs help but don't replace the check.",
+   "kind": "chunk",
+   "chunk_id": "hier_child-004209",
+   "sections": [
+    "Password_Storage_Cheat_Sheet#common-requirements-for-peppering-strategies"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "19f3b55e1f36bbfe506cc21fb74526101635ec42e0ba0937d61b9e4b112b2625",
+   "text": "- In the event of a pepper's compromise, the pepper will have to be changed. Peppers cannot be changed without knowledge of a user's password. Therefore changing a pepper will require forcing all users whose passwords were protected by the previous pepper to reset their passwords.",
+   "my_verdict": "agree",
+   "reason": "pepper rotation, not IDOR"
+  },
+  {
+   "n": 6,
+   "question_id": "d001",
+   "question": "How should password reset links sent by email be built?",
+   "answerable": true,
+   "reference_answer": "Generate a token, put it in an HTTPS URL that is hard-coded or validated against trusted domains (never built from the Host header), email it, and set Referrer-Policy: no-referrer on the reset page.",
+   "kind": "chunk",
+   "chunk_id": "fixed-000591",
+   "sections": [
+    "Forgot_Password_Cheat_Sheet#introduction"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "4a129a3fa5f5b8f2a95ce21dc6a5dc54551b4c8810dc35aee763d1dde08f0c2a",
+   "text": "# Forgot Password Cheat Sheet\n\n## Introduction\n\nIn order to implement a proper user management system, systems integrate a **Forgot Password** service that allows the user to request a password reset.\n\nEven though this functionality looks straightforward and easy to implement, it is a common source of vulnerabilities, such as the renowned [user enumeration attack](https://owasp.org/www-project-web-security-testing-guide/stable/4-Web_Application_Security_Testing/03-Identity_Management_Testing/04-Testing_for_Account_Enumeration_and_Guessable_User_Account.html).\n\nThe following short guidelines can be used as a quick reference to protect the forgot password service:\n\n- **Return a consistent message for both existent and non-existent accounts.**\n- **Ensure that the time taken for the user response message is uniform.**\n- **Use a side-channel to communicate the method to reset their password.**\n- **Use [URL tokens](#url-tokens) for the simplest and fastest implementation.**\n- **Ensure that generated tokens or codes are:**\n    - **Randomly generated using a cryptographically safe algorithm.**\n    - **Sufficiently long to protect against brute-force attacks.**\n    - **Stored securely.**\n    - **Single use and expire after an appropriate period.**\n- **Do not make a change to the account until a valid token is presented, such as locking out the account.**\n\nThis cheat sheet is focused on resetting users passwords. For guidance on resetting multifactor authentication (MFA), see the relevant section in the [Multifactor Authentication Cheat Sheet](Multifactor_Authentication_Cheat_Sheet.md#resetting-mfa).\n\n## Forgot Password Service\n\nThe password reset process can",
+   "my_verdict": "agree",
+   "reason": "reset-service guidance: random, single-use tokens, URL tokens"
+  },
+  {
+   "n": 7,
+   "question_id": "d004",
+   "question": "What is server-side template injection?",
+   "answerable": true,
+   "reference_answer": "SSTI happens when a template engine evaluates untrusted input as template code instead of data, which can expose data or lead to remote code execution.",
+   "kind": "chunk",
+   "chunk_id": "overlap-000613",
+   "sections": [
+    "DOM_based_XSS_Prevention_Cheat_Sheet#introduction"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "19ca7fbf687c659a575d62b30c6e39a115790db652593059510ed085682e79bc",
+   "text": "safe for its output context. DOM-based XSS arises from unsafe client-side processing. In either case, the injected script executes in the browser; choose controls for the actual data flow and output context.\n\nWhen a browser is rendering HTML and any other associated content like CSS or JavaScript, it identifies various rendering contexts for the different kinds of input and follows different rules for each context. A rendering context is associated with the parsing of HTML tags and their attributes.\n\n- The HTML parser of the rendering context dictates how data is presented and laid out on the page and can be further broken down into the standard contexts of HTML, HTML attribute, URL, and CSS.\n- The JavaScript or VBScript parser of an execution context is associated with the parsing and execution of script code. Each parser has distinct and separate semantics in the way they can possibly execute script code which make creating consistent rules for mitigating vulnerabilities in various contexts difficult. The complication is compounded by the differing meanings and treatment of encoded values within each subcontext (HTML, HTML attribute, URL, and CSS) within the execution context.\n\nFor the purposes of this article, we refer to the HTML, HTML attribute, URL, and CSS contexts as subcontexts because each of these contexts can be reached and set within a JavaScript execution context.\n\nIn JavaScript code, the main context is JavaScript but with the right tags and context closing characters, an attacker can try to attack the other 4 contexts using equivalent JavaScript DOM methods.\n\nThe following is an example vulnerability which occurs in the JavaScript context and HTML subcontext:\n\n```html\n <script>\n var x = '<%= taintedVar %>';\n var d = document.createElement('div');\n d.innerHTML = x;\n document.body.appendChild(d);\n </script>",
+   "my_verdict": "agree",
+   "reason": "DOM XSS contexts, not SSTI"
+  },
+  {
+   "n": 8,
+   "question_id": "d011",
+   "question": "How do I stop my app's error pages from showing stack traces to users?",
+   "answerable": true,
+   "reference_answer": "Configure a global error handler that returns a generic response (for example RFC 7807 problem details) and logs the details server-side, so stack traces and technology versions are never shown.",
+   "kind": "chunk",
+   "chunk_id": "overlap-000700",
+   "sections": [
+    "Error_Handling_Cheat_Sheet#appendix-http-errors"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "20e259ffbd0fd7032b8412d3e4b18845d2feaf24bd527322ed20133f781fe3a6",
+   "text": "righettod/poc-error-handling).\n\n## Appendix HTTP Errors\n\nA reference for HTTP errors can be found here [RFC 9110, Section 15](https://www.rfc-editor.org/rfc/rfc9110#section-15). Using error messages that do not provide implementation details is important to avoid information leakage. In general, consider using 4xx error codes for requests that are due to an error on the part of the HTTP client (e.g. unauthorized access, request body too large) and use 5xx to indicate errors that are triggered on server side, due to an unforeseen bug. Ensure that applications are monitored for 5xx errors which are a good indication of the application failing for some sets of inputs.\n\n## References\n\n- [OWASP WSTG: Testing for Improper Error Handling](https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/08-Testing_for_Error_Handling/01-Testing_For_Improper_Error_Handling/)\n- [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html)",
+   "my_verdict": "borderline",
+   "reason": "generic advice that error messages must not leak implementation details; no handler or stack-trace advice"
+  },
+  {
+   "n": 9,
+   "question_id": "d006",
+   "question": "We receive webhooks from a payment provider. How do we know a delivery is genuine?",
+   "answerable": true,
+   "reference_answer": "Verify the provider's signature over the raw body (and timestamp or event ID where the scheme includes them) using the shared signing secret, before trusting the event.",
+   "kind": "slice",
+   "chunk_id": "fixed-001645",
+   "sections": [
+    "Webhook_Security_Cheat_Sheet#signature-verification"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "b29e1aefbd5c4c4669b0a7a1ded4b009fc25a6392568f8da2d639548d52bb9e5",
+   "text": "hooks/standard-webhooks/blob/main/spec/standard-webhooks.md#webhook-headers-sending-metadata-to-consumers)).\n- Accept only the signature scheme you expect (Stripe's `v1`, for example) and ignore any other scheme in the header, to prevent downgrade attacks ([Stripe](https://docs.stripe.com/webhooks#verify-signature)).\n- Return `401` when the signature is missing or does not match, and do not say why.\n\n",
+   "my_verdict": "agree",
+   "reason": "signature verification rules for webhooks"
+  },
+  {
+   "n": 10,
+   "question_id": "d002",
+   "question": "Should input validation use an allowlist or a denylist?",
+   "answerable": true,
+   "reference_answer": "An allowlist: define what is accepted and reject everything else, rather than trying to recognize every malicious string.",
+   "kind": "slice",
+   "chunk_id": "fixed-000615",
+   "sections": [
+    "GraphQL_Cheat_Sheet#general-practices"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "e9f66b4d3beaa4f140ad2cb25247264884b3eb8bf2d8ede1635f3e677b975866",
+   "text": "#### General Practices\n\nValidate all incoming data to only allow valid values (i.e. allowlist).\n\n- Use specific GraphQL [data types](https://graphql.org/learn/schema/#type-language) such as [scalars](https://graphql.org/learn/schema/#scalar-types) or [enums](https://graphql.org/learn/schema/#enumeration-types). Write custom GraphQL [validators](https://graphql.org/learn/validation/) for more complex validations. [Custom scalars](https://itnext.io/custom-scalars-in-graphql-9c26f43133f3) may also come in handy.\n- Define [schemas for mutations input](https://graphql.org/learn/schema/#input-types).\n- [List allowed characters](Input_",
+   "my_verdict": "agree",
+   "reason": "GraphQL: validate with an allowlist"
+  },
+  {
+   "n": 11,
+   "question_id": "d012",
+   "question": "One client keeps hammering our API with requests. How do we limit them?",
+   "answerable": true,
+   "reference_answer": "Apply rate limiting on several keys (IP, session, authenticated identity, endpoint) using a token-bucket or sliding-window algorithm rather than fixed windows.",
+   "kind": "chunk",
+   "chunk_id": "hier_child-001073",
+   "sections": [
+    "Cloud_Secrets_Management_Cheat_Sheet#api-limits"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "cefecaf47573614c5d6a75ce658bbeff2d5135933c0d86d3947a04d70a7ed6d5",
+   "text": "## API Limits\n\nCloud services can generally provide a limited amount of API calls over a given period. You could potentially cause a denial of service (DoS) against yourself when you run into these limits. Most of these limits apply per account, project, or subscription, so spread workloads to limit your blast radius accordingly. Additionally, some services may support data key caching, preventing load on the key management service API (see, for example, [AWS data key caching](https://docs.aws.amazon.com/encryption-sdk/latest/developer-guide/data-key-caching.html)). Some services can leverage built-in data key caching. ",
+   "my_verdict": "agree",
+   "reason": "cloud provider API quotas on us, not limiting a client"
+  },
+  {
+   "n": 12,
+   "question_id": "d001",
+   "question": "How should password reset links sent by email be built?",
+   "answerable": true,
+   "reference_answer": "Generate a token, put it in an HTTPS URL that is hard-coded or validated against trusted domains (never built from the Host header), email it, and set Referrer-Policy: no-referrer on the reset page.",
+   "kind": "chunk",
+   "chunk_id": "structure-001059",
+   "sections": [
+    "Email_Validation_and_Verification_Cheat_Sheet#prevent-account-pre-hijacking"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "3c5841b7d95b25f3f4803ef1bdcbdfc64ec69c499d96e454cc8fc0ee1d41d2ed",
+   "text": "For federated sign-in, follow [secure account linking](Authentication_Cheat_Sheet.md#secure-federated-account-linking). For an established account affected by compromise, follow [account recovery after suspected compromise](Forgot_Password_Cheat_Sheet.md#account-recovery-after-suspected-compromise).\n\nVerify that claiming a pending registration through independent email sign-in leaves its earlier password, sessions and linked sign-in methods unusable, and rejects previously issued account-change confirmation tokens. Also check that ordinary registration confirmation and sign-in to established accounts preserve their intended authentication behavior.",
+   "my_verdict": "agree",
+   "reason": "account pre-hijacking, not reset links"
+  },
+  {
+   "n": 13,
+   "question_id": "d011",
+   "question": "How do I stop my app's error pages from showing stack traces to users?",
+   "answerable": true,
+   "reference_answer": "Configure a global error handler that returns a generic response (for example RFC 7807 problem details) and logs the details server-side, so stack traces and technology versions are never shown.",
+   "kind": "chunk",
+   "chunk_id": "fixed-001498",
+   "sections": [
+    "Symfony_Cheat_Sheet#authentication",
+    "Symfony_Cheat_Sheet#error-handling-disclosure"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "280f49b71501fef1a507fb81041cbdf6a5e787bb79480ca62f4b67d3dab538d1",
+   "text": ": ^/admin\n            custom_authenticator: App\\Security\\AdminAuthenticator\n            logout:\n                path: app_logout\n                target: app_login\n        main: # main firewall that include all remaining routes\n            lazy: true\n            provider: app_user_provider\n    ```\n\n- **Access Control**\n\n    Access control determines which users can access specific parts of an application. These rules consist of path patterns and required roles or permissions. Access control rules are configured under `access_control` key.\n\n    ```yaml\n    access_control:\n        - { path: ^/admin, roles: ROLE_ADMIN } # only user with ROLE_ADMIN role is allowed\n        - { path: ^/login, roles: PUBLIC_ACCESS } # everyone can access this route\n    ```\n\n### Error Handling Disclosure\n\nSymfony has a robust error-handling system. By default, Symfony applications are configured to display detailed error messages only in the development environment for security reasons. In the production environment, a generic error page is shown. Symfony's error handling system also allows customized error pages based on different HTTP status codes, providing a seamless and branded user experience. Additionally, Symfony logs detailed error information, aiding developers in identifying and resolving issues efficiently.\n\nFor more information about error handling unrelated to Symfony refer to [Error Handling Cheat Sheet](Error_Handling_Cheat_Sheet.md).\n\n### Sensitive data\n\nIn Symfony, the best way to store configurations like API keys, etc., is through the use of environment variables, which are dependent on the application's location.\nTo ensure the security of sensitive values, Symfony provides a *secrets management system* in which values are additionally encoded using cryptographic keys and stored as **secrets**.\n\nConsider an example where an API_KEY is stored as a secret:\n\nTo generate a pair of",
+   "my_verdict": "agree",
+   "reason": "Symfony error-handling disclosure: generic pages in production"
+  },
+  {
+   "n": 14,
+   "question_id": "d006",
+   "question": "We receive webhooks from a payment provider. How do we know a delivery is genuine?",
+   "answerable": true,
+   "reference_answer": "Verify the provider's signature over the raw body (and timestamp or event ID where the scheme includes them) using the shared signing secret, before trusting the event.",
+   "kind": "slice",
+   "chunk_id": "fixed-001648",
+   "sections": [
+    "Webhook_Security_Cheat_Sheet#replay-attack-protection"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "29a19111e4b1ccb48f8a1f7b8194abc9e35c3c21149f7ed1d11bfad092e8b62e",
+   "text": "event IDs to prevent repeated processing inside the window ([Standard Webhooks: Verifying signatures](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md#verifying-signatures)). Keep each ID for at least twice the tolerance, 10 minutes for a 5-minute window: a delivery whose timestamp is 5 minutes ahead of your clock is accepted now and stays acceptable for another 10 minutes. This short replay cache does not replace the persisted processing record described below.\n\n[GitHub's body-only signature](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries#validating-webhook-deliveries) does not authenticate a delivery timestamp or the `X-GitHub-Delivery` header. That header helps identify ordinary redeliveries but does not provide the authenticated replay guarantee above. Follow the provider's documented protocol and make downstream effects idempotent.\n\n",
+   "my_verdict": "agree",
+   "reason": "replay protection with timestamp and event ID, part of verifying a delivery"
+  },
+  {
+   "n": 15,
+   "question_id": "d003",
+   "question": "How do I restrict what users and services can do in a Kubernetes cluster?",
+   "answerable": true,
+   "reference_answer": "Enable RBAC (with the Node authorizer and NodeRestriction admission plugin) and grant roles that combine only the needed verbs and resources, scoped to namespaces where possible.",
+   "kind": "chunk",
+   "chunk_id": "hier_child-002903",
+   "sections": [
+    "Kubernetes_Security_Cheat_Sheet#limiting-resource-usage-on-a-cluster"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "6ce6191d8b028f65f81c531162f0087e6ee0b8529df47a9a6a9ec091b9649144",
+   "text": "### Limiting resource usage on a cluster\n\nUse Kubernetes [ResourceQuota](https://kubernetes.io/docs/concepts/policy/resource-quotas/) to limit aggregate resource requests, limits, and object counts within a namespace, reducing resource-exhaustion risks between tenants. This is a built-in admission control; it does not require OPA.",
+   "my_verdict": "agree",
+   "reason": "resource quotas, not who may do what (RBAC)"
+  },
+  {
+   "n": 16,
+   "question_id": "d009",
+   "question": "What should an API check about an OAuth access token before accepting it?",
+   "answerable": true,
+   "reference_answer": "Check that the token was issued for this resource server (audience) by the expected issuer and that its privileges are the minimum needed; rejecting tokens meant for other recipients prevents substitution attacks.",
+   "kind": "chunk",
+   "chunk_id": "structure-001838",
+   "sections": [
+    "MCP_Security_Cheat_Sheet#1-principle-of-least-privilege"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "b3f62395b79fc8d236ba3f8efb385c803cb84f4baa1df91e3df62daea39cd908",
+   "text": "### 1. Principle of Least Privilege\n\n- Grant each MCP server the minimum permissions needed for its function.\n- Use scoped, per-server credentials — never share tokens across servers.\n- Request narrow OAuth scopes (e.g., `mail.readonly` instead of `mail.modify` or `mail.full_access`).\n- Prefer ephemeral, short-lived tokens over long-lived PATs.\n- Enforce read-only access at the data source, with a read-only database role or API token, instead of filtering the queries or requests the model sends. In [CVE-2026-61788](https://github.com/advisories/GHSA-mwwr-p57h-56pf), a read-only mode that relied on inspecting each query let writes through.\n- After enabling a read-only mode, verify that it actually took effect, for example by confirming that write operations are rejected. In the same advisory, the read-only setting's enforcement at the database never ran.",
+   "my_verdict": "wrong",
+   "reason": "asks clients for narrow scopes and short-lived tokens; says nothing on what an API must check"
+  },
+  {
+   "n": 17,
+   "question_id": "d004",
+   "question": "What is server-side template injection?",
+   "answerable": true,
+   "reference_answer": "SSTI happens when a template engine evaluates untrusted input as template code instead of data, which can expose data or lead to remote code execution.",
+   "kind": "chunk",
+   "chunk_id": "structure-001844",
+   "sections": [
+    "MCP_Security_Cheat_Sheet#5-input-and-output-validation"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "0cfa3d6823cd835efc4f22fc4bc7dea008e855488865d09efa607043b2954a44",
+   "text": "### 5. Input and Output Validation\n\n- Validate all inputs to MCP server tools — treat them as untrusted (they originate from LLM output influenced by potentially malicious context).\n- Sanitize inputs against injection attacks (SQL, OS command, path traversal).\n- Validate and sanitize tool outputs before returning them to the LLM context — output is often used as input by other tools and can cause downstream SSRF or command injection if unsanitized.\n- Never pass raw shell commands or unsanitized file paths.\n- Protect against SSRF: MCP tools that fetch URLs based on LLM-generated parameters can be manipulated via prompt injection to access internal services (e.g., cloud metadata endpoints). Never fetch arbitrary URLs provided by the LLM without strict allowlist validation.\n- Apply the SSRF check to every hop of a request, not only to the URL the tool receives. Turn off automatic redirects or validate each redirect target before following it, and validate the IP address the connection is made to rather than only the hostname, as described in the [Server-Side Request Forgery Prevention Cheat Sheet](Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md). In tools that drive a browser, the check also has to cover redirects and requests initiated by the page, including those started after the tool has returned. Request interception inside the browser does not see all of them, so enforce the check in an egress proxy or firewall that all browser traffic goes through ([GHSA-7rc6-jpf2-2wcw](https://github.com/pydantic/pydantic-ai/security/advisories/GHSA-7rc6-jpf2-2wcw)).",
+   "my_verdict": "agree",
+   "reason": "MCP input validation, not SSTI"
+  },
+  {
+   "n": 18,
+   "question_id": "d003",
+   "question": "How do I restrict what users and services can do in a Kubernetes cluster?",
+   "answerable": true,
+   "reference_answer": "Enable RBAC (with the Node authorizer and NodeRestriction admission plugin) and grant roles that combine only the needed verbs and resources, scoped to namespaces where possible.",
+   "kind": "chunk",
+   "chunk_id": "structure-001602",
+   "sections": [
+    "Kubernetes_Security_Cheat_Sheet#references"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "4ca388aa24db650ff36b123209ec1c62c648f5c7a7fd72366f5b002ed6e5340b",
+   "text": "## References\n\n- [Kubernetes: Securing a Cluster](https://kubernetes.io/docs/tasks/administer-cluster/securing-a-cluster)\n- [Kubernetes Security Checklist](https://kubernetes.io/docs/concepts/security/security-checklist/)",
+   "my_verdict": "agree",
+   "reason": "only reference links"
+  },
+  {
+   "n": 19,
+   "question_id": "d003",
+   "question": "How do I restrict what users and services can do in a Kubernetes cluster?",
+   "answerable": true,
+   "reference_answer": "Enable RBAC (with the Node authorizer and NodeRestriction admission plugin) and grant roles that combine only the needed verbs and resources, scoped to namespaces where possible.",
+   "kind": "chunk",
+   "chunk_id": "fixed-000478",
+   "sections": [
+    "Docker_Security_Cheat_Sheet#rule-3-limit-capabilities-grant-only-specific-capabilities-needed-by-a-container"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "c3e020e2d798daab2ec1a639111e9add24dc17f2fab16b57dd616410ab4c8863",
+   "text": "](https://kubernetes.io/docs/concepts/security/pod-security-standards/#alternatives).\n\n### RULE \\#3: Limit capabilities (Grant only specific capabilities, needed by a container)\n\n[Linux kernel capabilities](http://man7.org/linux/man-pages/man7/capabilities.7.html) are a set of privileges that can be used by privileged. Docker, by default, runs with only a subset of capabilities.\nYou can change it and drop some capabilities (using `--cap-drop`) to harden your docker containers, or add some capabilities (using `--cap-add`) if needed.\nRemember not to run containers with the `--privileged` flag - this will add ALL Linux kernel capabilities to the container.\n\nThe most secure setup is to drop all capabilities `--cap-drop all` and then add only required ones. For example:\n\n```bash\ndocker run --cap-drop all --cap-add CHOWN alpine\n```\n\n**And remember: Do not run containers with the _--privileged_ flag!!!**\n\nIn Kubernetes this can be configured in [Security Context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/) using `capabilities` field e.g:\n\n```yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: example\nspec:\n  containers:\n    - name: example\n      image: gcr.io/google-samples/node-hello:1.0\n      securityContext:\n        capabilities:\n          drop:\n            - ALL\n          add: [\"CHOWN\"]\n```\n\nAs a Kubernetes cluster administrator, you can configure a hardened default using the [`Restricted` level](https://kubernet",
+   "my_verdict": "wrong",
+   "reason": "Linux capabilities of a container; the question is about user and service permissions (RBAC)"
+  },
+  {
+   "n": 20,
+   "question_id": "d002",
+   "question": "Should input validation use an allowlist or a denylist?",
+   "answerable": true,
+   "reference_answer": "An allowlist: define what is accepted and reject everything else, rather than trying to recognize every malicious string.",
+   "kind": "chunk",
+   "chunk_id": "hier_child-002231",
+   "sections": [
+    "GraphQL_Cheat_Sheet#general-practices"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "52204e7a87a90878eb65f2d5fabb1bfb30032e00c4cbb0eefd0b0381428a2177",
+   "text": "[Custom scalars](https://itnext.io/custom-scalars-in-graphql-9c26f43133f3) may also come in handy.\n- Define [schemas for mutations input](https://graphql.org/learn/schema/#input-types).\n- [List allowed characters](Input_Validation_Cheat_Sheet.md#allowlist-vs-denylist) - don't use a denylist\n    - The stricter the list of allowed characters the better. A lot of times a good starting point is only allowing alphanumeric, non-unicode characters because it will disallow many attacks.",
+   "my_verdict": "agree",
+   "reason": "allowlist, don't use a denylist"
+  },
+  {
+   "n": 21,
+   "question_id": "d011",
+   "question": "How do I stop my app's error pages from showing stack traces to users?",
+   "answerable": true,
+   "reference_answer": "Configure a global error handler that returns a generic response (for example RFC 7807 problem details) and logs the details server-side, so stack traces and technology versions are never shown.",
+   "kind": "chunk",
+   "chunk_id": "fixed-001310",
+   "sections": [
+    "Secure_Application_Development_Cheat_Sheet#4-application-architecture-and-communication-boundaries"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "28d67a650e9db0348808c9fdd889c81c028885db00e842cdb43adc731e600f9f",
+   "text": "Mishandling_of_Exceptional_Conditions/)\n\n**Relevant OWASP Cheat Sheets:**\n\n- **Outbound Request Protection:**\n    - [Server Side Request Forgery Prevention Cheat Sheet](Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md): Destination host validation and network egress controls to prevent SSRF.\n- **API and Service Architecture:**\n    - [REST Security Cheat Sheet](REST_Security_Cheat_Sheet.md): Endpoint authorization, HTTP method restrictions, and input constraints for REST APIs.\n    - [GraphQL Cheat Sheet](GraphQL_Cheat_Sheet.md): Defending GraphQL APIs against query depth attacks, introspection exposure, and batch abuse.\n    - [Microservices Security Cheat Sheet](Microservices_Security_Cheat_Sheet.md): Security perimeter enforcement and service-to-service trust models.\n    - [Zero Trust Architecture Cheat Sheet](Zero_Trust_Architecture_Cheat_Sheet.md): Microsegmentation, least privilege, and continuous explicit verification.\n- **Secure Defaults, Browser Defense, and Error Handling:**\n    - [HTTP Headers Cheat Sheet](HTTP_Headers_Cheat_Sheet.md): Hardening browser clients through defensive HTTP response headers.\n    - [Content Security Policy Cheat Sheet](Content_Security_Policy_Cheat_Sheet.md): Restricting script sources, resource loading, and frame ancestry.\n    - [Cross-Site Request Forgery Prevention Cheat Sheet](Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md): Mitigating cross-site request forgery with anti-CSRF tokens and SameSite cookies as defense in depth.\n    - [Error Handling Cheat Sheet](Error_Handling_Cheat_Sheet.md): Fail-safe error processing and preventing sensitive information disclosure",
+   "my_verdict": "wrong",
+   "reason": "a list of links to other cheat sheets; it only names the Error Handling sheet"
+  },
+  {
+   "n": 22,
+   "question_id": "d005",
+   "question": "What is DOM clobbering?",
+   "answerable": true,
+   "reference_answer": "An HTML-only injection where elements with id or name attributes overshadow security-sensitive JavaScript variables or browser APIs, which can turn harmless markup into XSS even when scripts are filtered.",
+   "kind": "chunk",
+   "chunk_id": "hier_child-004480",
+   "sections": [
+    "React_Security_Cheat_Sheet#avoid-unsafe-html-injection-with-dangerouslysetinnerhtml"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "4ef8018b75a17e8364ee70426ecedcaa67f71db82f2c55e84d36274c7fd63910",
+   "text": "Unsanitized content can also enable DOM Clobbering. DOMPurify's default configuration removes only clobbering collisions with built-in DOM APIs; `SANITIZE_NAMED_PROPS: true` extends protection to custom variables and properties by prefixing `id` and `name` values. See the [OWASP DOM Clobbering Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/DOM_Clobbering_Prevention_Cheat_Sheet.html).",
+   "my_verdict": "borderline",
+   "reason": "mentions DOM clobbering and a DOMPurify option, but does not say what it is"
+  },
+  {
+   "n": 23,
+   "question_id": "d007",
+   "question": "Users can see other people's invoices by changing the number in the URL. What's wrong?",
+   "answerable": true,
+   "reference_answer": "It's an IDOR: an object-level authorization check is missing. Check on every access that the user may see that object, for example by looking it up only within the current user's records; complex IDs help but don't replace the check.",
+   "kind": "chunk",
+   "chunk_id": "structure-001762",
+   "sections": [
+    "Logging_Vocabulary_Cheat_Sheet#authz_changeuseridfromto"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "e5287db24535f35c2a0234f94b30ceaa9757ce1b381dfd78ccc66891a5d6f13c",
+   "text": "### authz_change[:userid,from,to]\n\n**Description**\nThe user or entity entitlements was changed\n\n**Level:**: WARN\n\n**Example:**\n\n```\n{\n    \"datetime\": \"2019-01-01 00:00:00,000\",\n    \"appid\": \"foobar.netportal_auth\",\n    \"event\": \"authz_change:joebob1,user,admin\",\n    \"level\": \"WARN\",\n    \"description\": \"User joebob1 access was changed from user to admin\",\n    ...\n}\n```",
+   "my_verdict": "agree",
+   "reason": "logging event vocabulary, not IDOR"
+  },
+  {
+   "n": 24,
+   "question_id": "d004",
+   "question": "What is server-side template injection?",
+   "answerable": true,
+   "reference_answer": "SSTI happens when a template engine evaluates untrusted input as template code instead of data, which can expose data or lead to remote code execution.",
+   "kind": "slice",
+   "chunk_id": "fixed-001406",
+   "sections": [
+    "Server_Side_Template_Injection_Prevention_Cheat_Sheet#engine-configuration"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "46345ed372a31961f6339326de8a623dd76cd9a481e45e11531bfb2bcaab0dc5",
+   "text": "## Engine Configuration\n\nFrameworks can change engine defaults, so check the effective settings in your application. For other engines, consult their documentation for restrictions on untrusted templates.\n\n| Engine | Restrictions for untrusted templates |\n| --- | --- |\n| Jinja2 | Use [`SandboxedEnvironment`](https://jinja.palletsprojects.com/en/stable/sandbox/), or `ImmutableSandboxedEnvironment` to also block changes to lists, sets, and dictionaries. Restrict attributes further by overriding `is_safe_attribute()`, and decorate dangerous methods with `unsafe()`. |\n| Twig | Twig treats templates as trusted code, so its [sandbox](https://twig.sym",
+   "my_verdict": "borderline",
+   "reason": "SSTI sheet, engine sandbox settings: prevention, not a definition; 'not' is defensible"
+  },
+  {
+   "n": 25,
+   "question_id": "d010",
+   "question": "What does docker run --read-only do?",
+   "answerable": true,
+   "reference_answer": "It runs the container with a read-only root filesystem; combine it with --tmpfs for temporary writes and mount volumes read-only with :ro when possible.",
+   "kind": "chunk",
+   "chunk_id": "overlap-000582",
+   "sections": [
+    "Docker_Security_Cheat_Sheet#rule-0-keep-host-and-docker-up-to-date",
+    "Docker_Security_Cheat_Sheet#rule-1-do-not-expose-the-docker-daemon-socket-even-to-the-containers"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "29c5fd009d3288d3bfaab8cafef3d2e59ac0c0faa1402fe6925a0efde79d628d",
+   "text": "encies) is only patched when the image is rebuilt and redeployed; a running container is not updated in place ([NIST SP 800-190](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf) §3.1.1). Have a defined process to rebuild images regularly and redeploy the updated versions. Also retire outdated images: [NIST SP 800-190](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-190.pdf) §4.2.2 recommends pruning vulnerable images from registries and deploying specific image versions, because stale images make accidental deployment of a known-vulnerable version more likely (§3.2.2). See [Rule \\#9](#rule-9-integrate-container-scanning-tools-into-your-cicd-pipeline) and [Rule \\#13](#rule-13-enhance-supply-chain-security) for detecting vulnerabilities in images.\n\n### RULE \\#1: Do not expose the Docker daemon socket (even to the containers)\n\nDocker socket _/var/run/docker.sock_ is the UNIX socket that Docker is listening to. This is the primary entry point for the Docker API. The owner of this socket is root. Giving someone access to it is equivalent to giving unrestricted root access to your host.\n\n**Do not enable _tcp_ Docker daemon socket.** If you are running docker daemon with `-H tcp://0.0.0.0:XXX` or similar you are exposing unencrypted and unauthenticated direct access to the Dock",
+   "my_verdict": "agree",
+   "reason": "updates and the Docker socket, not --read-only"
+  },
+  {
+   "n": 26,
+   "question_id": "d010",
+   "question": "What does docker run --read-only do?",
+   "answerable": true,
+   "reference_answer": "It runs the container with a read-only root filesystem; combine it with --tmpfs for temporary writes and mount volumes read-only with :ro when possible.",
+   "kind": "chunk",
+   "chunk_id": "structure-000906",
+   "sections": [
+    "Docker_Security_Cheat_Sheet#rule-3-limit-capabilities-grant-only-specific-capabilities-needed-by-a-container"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "4ddb85dd40e5c09532233ecb359b14c736e9d492ee71a8e746443f049e955ee8",
+   "text": "### RULE \\#3: Limit capabilities (Grant only specific capabilities, needed by a container)\n\n[Linux kernel capabilities](http://man7.org/linux/man-pages/man7/capabilities.7.html) are a set of privileges that can be used by privileged. Docker, by default, runs with only a subset of capabilities.\nYou can change it and drop some capabilities (using `--cap-drop`) to harden your docker containers, or add some capabilities (using `--cap-add`) if needed.\nRemember not to run containers with the `--privileged` flag - this will add ALL Linux kernel capabilities to the container.\n\nThe most secure setup is to drop all capabilities `--cap-drop all` and then add only required ones. For example:\n\n```bash\ndocker run --cap-drop all --cap-add CHOWN alpine\n```\n\n**And remember: Do not run containers with the _--privileged_ flag!!!**\n\nIn Kubernetes this can be configured in [Security Context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/) using `capabilities` field e.g:\n\n```yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: example\nspec:\n  containers:\n    - name: example\n      image: gcr.io/google-samples/node-hello:1.0\n      securityContext:\n        capabilities:\n          drop:\n            - ALL\n          add: [\"CHOWN\"]\n```",
+   "my_verdict": "agree",
+   "reason": "capabilities, not --read-only"
+  },
+  {
+   "n": 27,
+   "question_id": "d002",
+   "question": "Should input validation use an allowlist or a denylist?",
+   "answerable": true,
+   "reference_answer": "An allowlist: define what is accepted and reject everything else, rather than trying to recognize every malicious string.",
+   "kind": "chunk",
+   "chunk_id": "fixed-000635",
+   "sections": [
+    "gRPC_Security_Cheat_Sheet#validate-all-protocol-buffer-messages",
+    "gRPC_Security_Cheat_Sheet#prevent-injection-attacks"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "63a284ab5ecced589362973418404419c388375bedbe8217db01815fa088c657",
+   "text": "\"insufficient permissions\")\n}\n```\n\nLog all authorization failures to detect potential attacks and compliance violations.\n\n## Input Validation and Data Security\n\n### Validate All Protocol Buffer Messages\n\nProtocol Buffers provide type safety but not business logic validation. Always perform thorough server-side validation.\n\n```protobuf\n// Use protoc-gen-validate for automatic validation\nsyntax = \"proto3\";\nimport \"validate/validate.proto\";\n\nmessage CreateUserRequest {\n  string email = 1 [(validate.rules).string.email = true];\n  string name = 2 [(validate.rules).string = {min_len: 1, max_len: 100}];\n  int32 age = 3 [(validate.rules).int32 = {gte: 0, lte: 150}];\n}\n```\n\nUse allowlist validation for string inputs to prevent unexpected characters and injection attempts.\n\n### Prevent Injection Attacks\n\nValidate user input carefully when used in database queries or system operations.\n\n```go\n// Go - Safe database query with parameterization\nfunc getUserByEmail(email string) (*User, error) {\n    if !isValidEmail(email) {\n        return nil, errors.New(\"invalid email format\")\n    }\n    \n    query := \"SELECT id, name, email FROM users WHERE email = ?\"\n    row := db.QueryRow(query, email)\n    \n    var user User\n    err := row.Scan(&user.ID, &user.Name, &user.Email)\n    return &user, err\n}\n```\n\nAlways use prepared statements for database operations to prevent [SQL injection](SQL_Injection_Prevention_Cheat_Sheet.md).\n\n### Implement Message Size Limits\n\nSet application-appropriate limits on individual messages in both directions. In grpc-go, the server's [`MaxRe",
+   "my_verdict": "agree",
+   "reason": "'use allowlist validation for string inputs'"
+  },
+  {
+   "n": 28,
+   "question_id": "d005",
+   "question": "What is DOM clobbering?",
+   "answerable": true,
+   "reference_answer": "An HTML-only injection where elements with id or name attributes overshadow security-sensitive JavaScript variables or browser APIs, which can turn harmless markup into XSS even when scripts are filtered.",
+   "kind": "chunk",
+   "chunk_id": "fixed-000530",
+   "sections": [
+    "DOM_Clobbering_Prevention_Cheat_Sheet#13-use-object-oriented-programming-techniques-like-encapsulation",
+    "DOM_Clobbering_Prevention_Cheat_Sheet#references"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "6287a01cbe73b28ae8da55064ae67dd0776e0f09b30f00e3969275c45d6583be",
+   "text": "local variables and object properties.\n\n### \\#12: Use Unique Variable Names In Production\n\nUsing unique variable names may help prevent naming collisions that could lead to accidental overwrites.\n\n### \\#13: Use Object-oriented Programming Techniques like Encapsulation\n\nEncapsulating variables and functions within objects or classes can help prevent them from being overwritten. By making them private, they cannot be accessed from outside the object, making them less prone to DOM Clobbering.\n\n## References\n\n- [WHATWG HTML: Named Access on the Window Object](https://html.spec.whatwg.org/multipage/nav-history-apis.html#named-access-on-the-window-object)\n- [DOMPurify Documentation](https://github.com/cure53/DOMPurify)\n- [WHATWG Web IDL: Legacy Platform Object Abstract Operations](https://webidl.spec.whatwg.org/#legacy-platform-object-abstract-ops)",
+   "my_verdict": "borderline",
+   "reason": "DOM clobbering prevention tips #12-#13; on topic but no definition"
+  },
+  {
+   "n": 29,
+   "question_id": "d009",
+   "question": "What should an API check about an OAuth access token before accepting it?",
+   "answerable": true,
+   "reference_answer": "Check that the token was issued for this resource server (audience) by the expected issuer and that its privileges are the minimum needed; rejecting tokens meant for other recipients prevents substitution attacks.",
+   "kind": "chunk",
+   "chunk_id": "hier_child-004542",
+   "sections": [
+    "REST_Assessment_Cheat_Sheet#jwt-and-oauth2-assessment"
+   ],
+   "judge_relevant": true,
+   "chunk_hash": "65600e96f4f08140055f493180c7f99fc6d00287d24e4afcf99aea562b9820e4",
+   "text": "- Check scope and role enforcement: call each operation with a valid token whose [OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749) scope does not grant it, and with a valid token belonging to a lower-privileged role that lacks permission for it. ",
+   "my_verdict": "borderline",
+   "reason": "test scope and role enforcement: one of the checks, from the tester's side"
+  },
+  {
+   "n": 30,
+   "question_id": "d007",
+   "question": "Users can see other people's invoices by changing the number in the URL. What's wrong?",
+   "answerable": true,
+   "reference_answer": "It's an IDOR: an object-level authorization check is missing. Check on every access that the user may see that object, for example by looking it up only within the current user's records; complex IDs help but don't replace the check.",
+   "kind": "chunk",
+   "chunk_id": "structure-000340",
+   "sections": [
+    "Bot_Management_and_Anti-Automation_Cheat_Sheet#honeypots-and-tarpits"
+   ],
+   "judge_relevant": false,
+   "chunk_hash": "df0b3de31d42cde35d6d9e2640933194556a09fd073f00b04011a47691f49d5e",
+   "text": "## Honeypots and Tarpits\n\nCheap, effective, and zero impact on legitimate users.\n\n- **Hidden form fields** — a `<input type=\"text\" name=\"website\" />` styled `display:none` and labeled \"leave blank.\" Bots fill it; humans do not. Reject the submission.\n- **Robots.txt traps** — disallow a bait path in `robots.txt`; treat any traffic to it as malicious (well-behaved crawlers respect the directive; abusive ones do not).\n- **Tarpitting** — for detected bots, do not return `403`. Slow responses progressively (e.g., `setTimeout(send, 5000 + jitter)`). The bot's throughput collapses without telegraphing detection.\n- **Canary content** — embed unique, watermarked records on listing pages. If they appear elsewhere, you have proof of scraping and a fingerprint of the scraper.\n\n```html\n<!-- Honeypot field. Real users never see or fill this. -->\n<div aria-hidden=\"true\" style=\"position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;\">\n  <label for=\"company_url\">Leave this field empty</label>\n  <input type=\"text\" id=\"company_url\" name=\"company_url\" tabindex=\"-1\" autocomplete=\"off\" />\n</div>\n```\n\nServer side: if `company_url` is non-empty, silently drop the request or route to a tarpit.",
+   "my_verdict": "agree",
+   "reason": "honeypots, not IDOR"
+  }
+ ]
+}
