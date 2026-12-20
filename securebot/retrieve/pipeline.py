@@ -10,6 +10,8 @@ Ranked results are hierarchical *children* for chunking D; context assembly turn
 parents (`self.parents`).
 """
 
+import time
+
 from securebot import tracing
 from securebot.index import db
 from securebot.retrieve.dense import DenseRetriever
@@ -19,6 +21,10 @@ from securebot.retrieve.keyword import KeywordRetriever
 from securebot.retrieve.rerank import make_reranker
 from securebot.transform import Transformer
 from securebot.types import Candidate, Chunk
+
+def _ms(a: float, b: float) -> int:
+    return round((b - a) * 1000)
+
 
 SEARCH_STRATEGY = {"fixed": "fixed", "overlap": "overlap", "structure": "structure",
                    "hierarchical": "hier_child"}
@@ -45,6 +51,7 @@ class Retriever:
         self.parents = {p.chunk_id: p for p in parents or []}
         self.transformer = transformer or Transformer(cfg)
         self.last_transform = None  # the TransformResult of the latest question (for the eval)
+        self.last_timings: dict[str, int] = {}  # ms per stage of the latest question
 
     @classmethod
     def from_db(cls, cfg: dict, conn) -> "Retriever":
@@ -76,7 +83,9 @@ class Retriever:
         here (resolve_filters is idempotent, so passing resolved filters is fine)."""
         k = self.cfg["candidates_per_list"]
         resolved = resolve_filters(question, filters, self.cfg)
+        t0 = time.perf_counter()
         tr = self.last_transform = self.transformer.transform(question)
+        t1 = time.perf_counter()
         lists = {}
         for i, q in enumerate(tr.query_strings):
             tag = "" if i == 0 else f"@{i + 1}"  # list names: bm25, bm25@2, ... (expand)
@@ -97,6 +106,8 @@ class Retriever:
                      for rank, (c, score) in enumerate(hits, 1)]
         else:
             cands = self._fuse(lists)
+        t2 = time.perf_counter()
+        self.last_timings = {"transform": _ms(t0, t1), "retrieve": _ms(t1, t2), "rerank": 0}
         if self.reranker is None:
             return cands
         with tracing.span("rerank", model=self.reranker.model_name,
@@ -105,6 +116,7 @@ class Retriever:
             cands = self.reranker.rerank(question, cands)
             s.update(output=[[c.chunk.chunk_id, round(c.scores.get("rerank", 0.0), 4)]
                              for c in cands[:self.reranker.top_n]])
+        self.last_timings["rerank"] = _ms(t2, time.perf_counter())
         return cands
 
     def _search(self, name: str, searcher, question: str, k: int, filters,

@@ -386,3 +386,46 @@ def search(
     for rank, (chunk, score) in enumerate(retriever.search(question, k, filters), 1):
         snippet = " ".join(chunk.text.split())[:110]
         typer.echo(f"{rank}. {score:6.2f}  {chunk.section_ids[0]}\n     {snippet}")
+
+
+@app.command()
+def ask(
+    question: str = typer.Argument(..., help="The question to answer"),
+    show_sources: bool = typer.Option(False, "--sources", help="Also list the context chunks"),
+    config: Path = typer.Option(Path("config.yaml"), help="Config file"),
+) -> None:
+    """Answer a question from the cheat sheets, streaming the reply (the /ask path)."""
+    import sys
+
+    from securebot import tracing
+    from securebot.generate import Answerer
+    from securebot.generate.sections import load_section_info
+    from securebot.index import db
+    from securebot.retrieve.pipeline import Retriever
+
+    cfg = load_config(config)
+    with db.connect() as conn:
+        typer.echo("loading models and the index ...", err=True)
+        answerer = Answerer(cfg, Retriever.from_db(cfg, conn), load_section_info(conn))
+        with tracing.span("ask", question=question, tags=["cli"]) as s:
+            for event in answerer.stream(question):
+                if event["type"] == "sources":
+                    typer.echo(f"searching with: {event['query_strings']}\n", err=True)
+                elif event["type"] == "delta":
+                    sys.stdout.write(event["text"])
+                    sys.stdout.flush()
+                else:
+                    ans = event["answer"]
+                    s.update(output=ans.text, refused=ans.refused)
+    tracing.flush()
+    typer.echo("\n\n--- checked answer ---")
+    typer.echo(ans.text)
+    if ans.refused:
+        typer.echo(f"\n(refused by the {ans.refusal_gate} gate)")
+    for c in ans.citations:
+        typer.echo(f"[{c.n}] {c.sheet_title} › {c.section_heading}  {c.url}")
+    if show_sources:
+        typer.echo("\ncontext:")
+        for n, c in enumerate(ans.context, 1):
+            typer.echo(f"  [{n}] {c.chunk.chunk_id}")
+    typer.echo(f"\ntimings (ms): {ans.timings_ms}")
