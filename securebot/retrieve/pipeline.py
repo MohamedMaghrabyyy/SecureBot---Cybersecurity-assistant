@@ -55,7 +55,9 @@ class Retriever:
             if embedded != n:  # a partial index would silently leave chunks out of the search
                 raise RuntimeError(f"{kind}: {embedded} of {n} chunks embedded;"
                                    " run `securebot index --no-chunks` first")
-            dense = DenseRetriever(chunks, cfg, Embedder(cfg), conn)
+            embedder = Embedder(cfg)
+            embedder.warm_up()  # load before any question is timed, as a server would
+            dense = DenseRetriever(chunks, cfg, embedder, conn)
         return cls(cfg, chunks, parents, dense)
 
     def retrieve(self, question: str, filters: dict | None = None) -> list[Candidate]:

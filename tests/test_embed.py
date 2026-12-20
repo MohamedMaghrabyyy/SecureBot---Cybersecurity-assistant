@@ -78,3 +78,9 @@ def test_embeddings_round_trip_and_missing_list():
     finally:
         conn.rollback()  # nothing from this test stays in the database
         conn.close()
+
+
+def test_warm_up_runs_the_model_once():
+    model = FakeModel()
+    Embedder(CFG, model).warm_up()
+    assert len(model.calls) == 1

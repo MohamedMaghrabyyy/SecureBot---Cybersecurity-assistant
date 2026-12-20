@@ -30,6 +30,11 @@ class Embedder:
             self._model = SentenceTransformer(self.model_name, device="cpu")
         return self._model
 
+    def warm_up(self) -> None:
+        """Load the model and run it once, so the first real question is not charged for
+        loading (about a minute on this laptop, most of it the Hugging Face Hub check)."""
+        self.embed_query("warm up")
+
     @property
     def max_tokens(self) -> int:
         """Text tokens the model reads before cutting (special tokens excluded)."""
