@@ -2972,5 +2972,11 @@
       }
     }
   },
-  "rescored_at": "2026-12-20T09:44:24.115849+00:00"
+  "rescored_at": "2026-12-20T09:44:24.115849+00:00",
+  "langfuse": {
+    "run_name": "s2-overlap-dense (scored 2026-12-20 09:44 UTC)",
+    "scored_at": "2026-12-20T09:44:24.115849+00:00",
+    "experiment_id": "0dbcf1cd450e1f00",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=0dbcf1cd450e1f00"
+  }
 }

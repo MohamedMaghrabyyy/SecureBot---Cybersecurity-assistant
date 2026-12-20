@@ -2927,5 +2927,11 @@
       }
     }
   },
-  "rescored_at": "2026-12-20T09:44:21.336640+00:00"
+  "rescored_at": "2026-12-20T09:44:21.336640+00:00",
+  "langfuse": {
+    "run_name": "s1-overlap-bm25 (scored 2026-12-20 09:44 UTC)",
+    "scored_at": "2026-12-20T09:44:21.336640+00:00",
+    "experiment_id": "1140d5818f248d79",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=1140d5818f248d79"
+  }
 }
