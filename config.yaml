@@ -1,7 +1,7 @@
 corpus:
   repo: OWASP/CheatSheetSeries
   commit: ad0e0e691f66a6cfb85f6146ce51174e770ceefc
-chunking: structure        # fixed | overlap | structure | hierarchical
+chunking: fixed            # fixed | overlap | structure | hierarchical; fixed chosen 2026-12-20 by step 3 (hybrid, dev_v2)
 chunk:                     # sizes in tokens of the embedding model's own tokenizer (models.embedding)
   fixed: {size: 400}
   overlap: {size: 400, overlap: 80}

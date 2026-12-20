@@ -563,9 +563,9 @@
       "context_tokens": 4569,
       "trace_id": "7ba31daf295b6279b85668d2366b3636",
       "scores": {
-        "recall@budget": 0.47368421052631576,
+        "recall@budget": 0.42857142857142855,
         "rr": 1.0,
-        "ap@10": 0.6777777777777778,
+        "ap@10": 0.7577777777777778,
         "seed_recall": 0.0,
         "credited_sections": [
           "Kubernetes_Security_Cheat_Sheet#continuously-assess-the-privileges-used-by-containers",
@@ -585,7 +585,7 @@
           "Kubernetes_Security_Cheat_Sheet#limiting-access-to-the-primary-etcd-instance",
           "Kubernetes_Security_Cheat_Sheet#restricting-access-to-etcd-important"
         ],
-        "pool_size": 19
+        "pool_size": 21
       }
     },
     {
@@ -1067,7 +1067,7 @@
       "context_tokens": 4365,
       "trace_id": "4a08b3b7bcfcd1cc1499299cde389360",
       "scores": {
-        "recall@budget": 0.5384615384615384,
+        "recall@budget": 0.5,
         "rr": 0.5,
         "ap@10": 0.5000000000000001,
         "seed_recall": 1.0,
@@ -1081,7 +1081,7 @@
           "Webhook_Security_Cheat_Sheet#transport-security"
         ],
         "below_share_sections": [],
-        "pool_size": 13
+        "pool_size": 14
       }
     },
     {
@@ -1396,7 +1396,7 @@
       "context_tokens": 4169,
       "trace_id": "4ac73519d7f375d5c16d8ee203ce3bfe",
       "scores": {
-        "recall@budget": 0.32,
+        "recall@budget": 0.2962962962962963,
         "rr": 1.0,
         "ap@10": 0.6,
         "seed_recall": 1.0,
@@ -1413,7 +1413,7 @@
         "below_share_sections": [
           "Secrets_Management_Cheat_Sheet#74-encryption-as-a-service-eaas"
         ],
-        "pool_size": 25
+        "pool_size": 27
       }
     },
     {
@@ -1560,7 +1560,7 @@
       "context_tokens": 4123,
       "trace_id": "30fd31df6605618633939cfec39a7408",
       "scores": {
-        "recall@budget": 0.24,
+        "recall@budget": 0.2,
         "rr": 1.0,
         "ap@10": 0.569047619047619,
         "seed_recall": 0.5,
@@ -1573,7 +1573,7 @@
           "REST_Assessment_Cheat_Sheet#jwt-and-oauth2-assessment"
         ],
         "below_share_sections": [],
-        "pool_size": 25
+        "pool_size": 30
       }
     },
     {
@@ -1865,9 +1865,9 @@
       "context_tokens": 4470,
       "trace_id": "e7b827e3788e0c1af0c3adf7a72c5893",
       "scores": {
-        "recall@budget": 0.17391304347826086,
+        "recall@budget": 0.14814814814814814,
         "rr": 1.0,
-        "ap@10": 0.24714285714285716,
+        "ap@10": 0.3980952380952381,
         "seed_recall": 0.0,
         "credited_sections": [
           "GraphQL_Cheat_Sheet#dont-return-excessive-errors",
@@ -1880,7 +1880,7 @@
           "GraphQL_Cheat_Sheet#secure-configurations",
           "PHP_Configuration_Cheat_Sheet#php-error-handling"
         ],
-        "pool_size": 23
+        "pool_size": 27
       }
     },
     {
@@ -2026,7 +2026,7 @@
       "context_tokens": 4460,
       "trace_id": "02743df001c80c1395f331464ba488c8",
       "scores": {
-        "recall@budget": 0.3448275862068966,
+        "recall@budget": 0.30303030303030304,
         "rr": 1.0,
         "ap@10": 0.5541666666666667,
         "seed_recall": 1.0,
@@ -2046,7 +2046,7 @@
           "FastAPI_Security_Cheat_Sheet#rate-limiting",
           "GraphQL_Cheat_Sheet#rate-limiting"
         ],
-        "pool_size": 29
+        "pool_size": 33
       }
     },
     {
@@ -2471,10 +2471,10 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.41470798479527665,
+    "recall@budget": 0.39680463457637366,
     "seed_recall": 0.7083333333333334,
     "mrr": 0.9583333333333334,
-    "map@10": 0.48295524691358027,
+    "map@10": 0.5022012786596121,
     "n_questions": 15,
     "n_answerable": 12,
     "below_share_total": 25,
@@ -2492,16 +2492,16 @@
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.28,
+        "recall@budget": 0.24814814814814815,
         "mrr": 1.0,
         "map@10": 0.5845238095238094,
         "seed_recall": 0.75
       },
       "direct": {
         "n": 3,
-        "recall@budget": 0.48977879481311976,
+        "recall@budget": 0.47474120082815735,
         "mrr": 1.0,
-        "map@10": 0.691957671957672,
+        "map@10": 0.7186243386243386,
         "seed_recall": 0.6666666666666666
       },
       "exact_term": {
@@ -2513,19 +2513,19 @@
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.2593703148425787,
+        "recall@budget": 0.2255892255892256,
         "mrr": 1.0,
-        "map@10": 0.4006547619047619,
+        "map@10": 0.4761309523809524,
         "seed_recall": 0.5
       },
       "scenario": {
         "n": 2,
-        "recall@budget": 0.34615384615384615,
+        "recall@budget": 0.3269230769230769,
         "mrr": 0.75,
         "map@10": 0.32000000000000006,
         "seed_recall": 0.5
       }
     }
   },
-  "rescored_at": "2026-12-20T09:28:44.214657+00:00"
+  "rescored_at": "2026-12-20T09:44:22.897194+00:00"
 }

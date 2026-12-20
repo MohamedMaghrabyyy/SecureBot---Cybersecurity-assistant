@@ -667,7 +667,7 @@
       "context_tokens": 4055,
       "trace_id": "3a7def40f535a7d54ef341b5db29c5ac",
       "scores": {
-        "recall@budget": 0.42105263157894735,
+        "recall@budget": 0.38095238095238093,
         "rr": 1.0,
         "ap@10": 0.8,
         "seed_recall": 0.0,
@@ -685,7 +685,7 @@
           "Kubernetes_Security_Cheat_Sheet#limiting-access-to-the-primary-etcd-instance",
           "Kubernetes_Security_Cheat_Sheet#preventing-containers-from-loading-unwanted-kernel-modules"
         ],
-        "pool_size": 19
+        "pool_size": 21
       }
     },
     {
@@ -1282,7 +1282,7 @@
       "context_tokens": 4037,
       "trace_id": "f06399ec28ae326394a37ed3ff9f1835",
       "scores": {
-        "recall@budget": 0.6923076923076923,
+        "recall@budget": 0.6428571428571429,
         "rr": 1.0,
         "ap@10": 0.696111111111111,
         "seed_recall": 1.0,
@@ -1302,7 +1302,7 @@
           "Webhook_Security_Cheat_Sheet#logging-and-monitoring",
           "Webhook_Security_Cheat_Sheet#secret-rotation"
         ],
-        "pool_size": 13
+        "pool_size": 14
       }
     },
     {
@@ -1674,7 +1674,7 @@
       "context_tokens": 4004,
       "trace_id": "7ee5431d2b45b3717137c1984209a132",
       "scores": {
-        "recall@budget": 0.4,
+        "recall@budget": 0.37037037037037035,
         "rr": 1.0,
         "ap@10": 0.696111111111111,
         "seed_recall": 1.0,
@@ -1694,7 +1694,7 @@
           "Cryptographic_Storage_Cheat_Sheet#key-storage",
           "Mobile_Application_Security_Cheat_Sheet#advanced-hardware-security-monitoring"
         ],
-        "pool_size": 25
+        "pool_size": 27
       }
     },
     {
@@ -1874,7 +1874,7 @@
       "context_tokens": 4059,
       "trace_id": "6b9d4a261238a4d2e00b3ce17f5831fd",
       "scores": {
-        "recall@budget": 0.24,
+        "recall@budget": 0.2,
         "rr": 1.0,
         "ap@10": 0.31,
         "seed_recall": 0.0,
@@ -1887,7 +1887,7 @@
           "gRPC_Security_Cheat_Sheet#enforce-granular-authorization"
         ],
         "below_share_sections": [],
-        "pool_size": 25
+        "pool_size": 30
       }
     },
     {
@@ -2253,7 +2253,7 @@
       "context_tokens": 4192,
       "trace_id": "f8b36760302d6ef7259d0f49b6e9959d",
       "scores": {
-        "recall@budget": 0.21739130434782608,
+        "recall@budget": 0.18518518518518517,
         "rr": 0.5,
         "ap@10": 0.09,
         "seed_recall": 1.0,
@@ -2267,7 +2267,7 @@
         "below_share_sections": [
           "Error_Handling_Cheat_Sheet#standard-java-web-application"
         ],
-        "pool_size": 23
+        "pool_size": 27
       }
     },
     {
@@ -2449,7 +2449,7 @@
       "context_tokens": 4207,
       "trace_id": "acd2d5cfda26ecb72570992765670fea",
       "scores": {
-        "recall@budget": 0.3448275862068966,
+        "recall@budget": 0.30303030303030304,
         "rr": 1.0,
         "ap@10": 0.5380952380952382,
         "seed_recall": 1.0,
@@ -2469,7 +2469,7 @@
           "FastAPI_Security_Cheat_Sheet#mitigation-options",
           "FastAPI_Security_Cheat_Sheet#rate-limiting"
         ],
-        "pool_size": 29
+        "pool_size": 33
       }
     },
     {
@@ -2982,7 +2982,7 @@
     }
   ],
   "metrics": {
-    "recall@budget": 0.4507516928670168,
+    "recall@budget": 0.4313197068631851,
     "seed_recall": 0.75,
     "mrr": 0.7569444444444445,
     "map@10": 0.39221891534391534,
@@ -3003,14 +3003,14 @@
       },
       "cross_sheet": {
         "n": 2,
-        "recall@budget": 0.32,
+        "recall@budget": 0.2851851851851852,
         "mrr": 1.0,
         "map@10": 0.5030555555555555,
         "seed_recall": 0.5
       },
       "direct": {
         "n": 3,
-        "recall@budget": 0.5041189931350114,
+        "recall@budget": 0.49075224292615593,
         "mrr": 0.5833333333333334,
         "map@10": 0.48879629629629634,
         "seed_recall": 0.6666666666666666
@@ -3024,19 +3024,19 @@
       },
       "lay_terminology": {
         "n": 2,
-        "recall@budget": 0.2811094452773613,
+        "recall@budget": 0.2441077441077441,
         "mrr": 0.75,
         "map@10": 0.3140476190476191,
         "seed_recall": 1.0
       },
       "scenario": {
         "n": 2,
-        "recall@budget": 0.5,
+        "recall@budget": 0.4752747252747253,
         "mrr": 0.75,
         "map@10": 0.40638888888888886,
         "seed_recall": 0.5
       }
     }
   },
-  "rescored_at": "2026-12-20T09:28:43.455983+00:00"
+  "rescored_at": "2026-12-20T09:44:22.021458+00:00"
 }
