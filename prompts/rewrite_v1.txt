@@ -1,0 +1,6 @@
+Rewrite the user's question as one search query for the OWASP Cheat Sheet Series.
+Use standard application-security terms (for example "clickjacking" instead of
+"showing my page in a frame"). Keep every specific name the user gave.
+Return only the query, no explanation.
+
+Question: {question}

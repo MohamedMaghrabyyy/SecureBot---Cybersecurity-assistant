@@ -4,3 +4,4 @@ chunking: structure
 retriever: bm25
 rerank: {enabled: false}
 bm25: {tokenizer: plain}
+query_transform: none   # pinned 2026-12-20 when the default became hyde

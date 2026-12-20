@@ -51,6 +51,12 @@ class Chunk:
     parent_chunk_id: str | None = None
 
 
+@dataclass(frozen=True)
+class TransformResult:
+    query_strings: list[str]       # searched by BM25 (and by dense unless a HyDE passage is set)
+    hyde_passage: str | None       # dense embeds this instead (no instruction); never shown
+
+
 @dataclass
 class Candidate:
     chunk: Chunk

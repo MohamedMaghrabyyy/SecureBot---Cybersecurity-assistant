@@ -190,6 +190,10 @@ def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge:
                    "context_sections": rank_sections(ctx),
                    "context_tokens": count_tokens(ctx),
                    "trace_id": tracing.current_trace_id()}
+            tr = getattr(retriever, "last_transform", None)
+            if tr is not None and cfg.get("query_transform", "none") != "none":
+                rec["query_strings"] = tr.query_strings  # the HyDE passage is kept for reading only
+                rec["hyde_passage"] = tr.hyde_passage
             if row["answerable"]:
                 _judge_all(judge, row, [c.chunk for c in cands[:DEFAULT_K]] +
                            [c.chunk for c in ctx], workers)

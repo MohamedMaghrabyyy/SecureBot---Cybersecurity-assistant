@@ -3,3 +3,4 @@ run: {step: 4, mode: retrieval}
 chunking: overlap
 retriever: hybrid
 rerank: {enabled: true, kind: qwen3, model: Qwen/Qwen3-Reranker-0.6B}
+query_transform: none   # pinned 2026-12-20 when the default became hyde

@@ -43,12 +43,9 @@ def test_auto_filter_applies_inside_retrieve():
     assert "lv" in ids
 
 
-@pytest.mark.parametrize("over,msg", [
-    ({"query_transform": "hyde"}, "M5"),
-])
-def test_unbuilt_stages_raise_instead_of_running_something_else(over, msg):
-    with pytest.raises(NotImplementedError, match=msg):
-        Retriever(cfg(**over), CHUNKS)
+def test_hyde_needs_a_dense_side():
+    with pytest.raises(ValueError, match="dense"):
+        Retriever(cfg(query_transform="hyde"), CHUNKS)
 
 
 class FakeDense:
@@ -137,3 +134,70 @@ def test_reranker_reorders_the_candidates_with_the_original_question():
     assert cands[0].scores["rerank_rank"] == 1 and "bm25_rank" in cands[0].scores
     assert [c.chunk.chunk_id for c in cands[2:]] == [c.chunk.chunk_id for c in plain[2:]]
     assert all("rerank" not in c.scores for c in cands[2:])   # beyond top_n: untouched
+
+
+class FakeTransformer:
+    def __init__(self, strings, passage=None):
+        from securebot.types import TransformResult
+        self.result = TransformResult(query_strings=strings, hyde_passage=passage)
+
+    def transform(self, question):
+        return self.result
+
+
+class RecordingDense(FakeDense):
+    """FakeDense that records each search text and whether it came as a passage."""
+    def __init__(self, chunks):
+        super().__init__(chunks)
+        self.texts = []
+
+    def search(self, question, k, filters=None, passage=False):
+        self.texts.append((question, passage))
+        return super().search(question, k, filters)
+
+
+class RecordingReranker:
+    model_name, top_n = "fake", 30
+
+    def __init__(self):
+        self.questions = []
+
+    def rerank(self, question, cands):
+        self.questions.append(question)
+        return cands
+
+
+def test_expand_searches_every_string_and_fuses_them():
+    dense = RecordingDense(CHUNKS)
+    r = Retriever(cfg(retriever="hybrid", query_transform="expand"), CHUNKS, dense=dense,
+                  transformer=FakeTransformer(["csrf token", "laravel blade"]))
+    cands = r.retrieve("csrf token")
+    assert [t for t, _ in dense.texts] == ["csrf token", "laravel blade"]
+    assert {"bm25_rank", "rrf"} <= set(cands[0].scores)
+    assert any("bm25@2_rank" in c.scores for c in cands)
+
+
+def test_hyde_passage_goes_to_dense_only_and_bm25_keeps_the_question():
+    dense = RecordingDense(CHUNKS)
+    rr = RecordingReranker()
+    r = Retriever(cfg(retriever="hybrid", query_transform="hyde",
+                      rerank={"enabled": True, "top_n": 30}),
+                  CHUNKS, dense=dense, reranker=rr,
+                  transformer=FakeTransformer(["csrf token"], passage="django csrf middleware"))
+    cands = r.retrieve("csrf token")
+    assert dense.texts == [("django csrf middleware", True)]
+    bm25_only = [c for c in cands if "dense_rank" not in c.scores]
+    assert all("bm25_rank" in c.scores for c in bm25_only)
+    assert rr.questions == ["csrf token"]  # the reranker sees the original question
+
+
+def test_rewrite_feeds_both_sides_but_the_reranker_keeps_the_original():
+    dense = RecordingDense(CHUNKS)
+    rr = RecordingReranker()
+    r = Retriever(cfg(retriever="hybrid", query_transform="rewrite",
+                      rerank={"enabled": True, "top_n": 30}),
+                  CHUNKS, dense=dense, reranker=rr,
+                  transformer=FakeTransformer(["laravel csrf token"]))
+    r.retrieve("csrf in my php framework")
+    assert dense.texts == [("laravel csrf token", False)]
+    assert rr.questions == ["csrf in my php framework"]

@@ -4,3 +4,4 @@ chunking: overlap
 retriever: hybrid
 context_token_budget: 6000
 rerank: {enabled: false}
+query_transform: none   # pinned 2026-12-20 when the default became hyde

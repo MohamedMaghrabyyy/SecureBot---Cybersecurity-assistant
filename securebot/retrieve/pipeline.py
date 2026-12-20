@@ -1,8 +1,10 @@
 """The retrieval pipeline (design.md §6), as far as it is built.
 
 Built: `retriever: bm25` (M2), `dense` (M3) and `hybrid` (M3: both lists fused with RRF, top
-`fusion_top_n` kept), then the cross-encoder reranker when `rerank.enabled` (M4). Query
-transforms arrive in M5; asking for them now raises instead of quietly running something else.
+`fusion_top_n` kept), the reranker when `rerank.enabled` (M4) and query transforms (M5,
+`query_transform`): every query string gets its own BM25 and dense list, a HyDE passage
+replaces the question on the dense side only, and all lists are fused with RRF. The
+auto-filter and the reranker always use the user's original question.
 
 Ranked results are hierarchical *children* for chunking D; context assembly turns them into
 parents (`self.parents`).
@@ -15,6 +17,7 @@ from securebot.retrieve.filters import resolve_filters
 from securebot.retrieve.fusion import rrf
 from securebot.retrieve.keyword import KeywordRetriever
 from securebot.retrieve.rerank import make_reranker
+from securebot.transform import Transformer
 from securebot.types import Candidate, Chunk
 
 SEARCH_STRATEGY = {"fixed": "fixed", "overlap": "overlap", "structure": "structure",
@@ -23,14 +26,15 @@ SEARCH_STRATEGY = {"fixed": "fixed", "overlap": "overlap", "structure": "structu
 
 class Retriever:
     def __init__(self, cfg: dict, chunks: list[Chunk], parents: list[Chunk] | None = None,
-                 dense=None, reranker=None):
+                 dense=None, reranker=None, transformer=None):
         """`dense` searches embeddings (a DenseRetriever; a fake in tests); required for
         `retriever: dense` and `hybrid`. `reranker` reorders the candidates when
-        `rerank.enabled` (built from config when not given; a fake in tests)."""
+        `rerank.enabled` (built from config when not given; a fake in tests). `transformer`
+        turns the question into query strings (built from config when not given)."""
         if cfg["retriever"] not in ("bm25", "dense", "hybrid"):
             raise ValueError(f"unknown retriever {cfg['retriever']!r}")
-        if cfg["query_transform"] != "none":
-            raise NotImplementedError("query transforms arrive in M5; set query_transform: none")
+        if cfg["query_transform"] == "hyde" and cfg["retriever"] == "bm25":
+            raise ValueError("query_transform: hyde feeds dense search only; use dense or hybrid")
         if cfg["retriever"] in ("dense", "hybrid") and dense is None:
             raise ValueError(f"retriever: {cfg['retriever']} needs a dense searcher"
                              " (use Retriever.from_db)")
@@ -39,6 +43,8 @@ class Retriever:
         self.dense = dense
         self.reranker = (reranker or make_reranker(cfg)) if cfg["rerank"]["enabled"] else None
         self.parents = {p.chunk_id: p for p in parents or []}
+        self.transformer = transformer or Transformer(cfg)
+        self.last_transform = None  # the TransformResult of the latest question (for the eval)
 
     @classmethod
     def from_db(cls, cfg: dict, conn) -> "Retriever":
@@ -70,14 +76,22 @@ class Retriever:
         here (resolve_filters is idempotent, so passing resolved filters is fine)."""
         k = self.cfg["candidates_per_list"]
         resolved = resolve_filters(question, filters, self.cfg)
+        tr = self.last_transform = self.transformer.transform(question)
         lists = {}
-        if self.keyword is not None:
-            lists["bm25"] = self._search("bm25", self.keyword, question, k, resolved,
-                                         tokenizer=self.cfg["bm25"]["tokenizer"])
-        if self.dense is not None:
-            lists["dense"] = self._search("dense", self.dense, question, k, resolved,
-                                          search=getattr(self.dense, "search_method", "exact"))
-        if self.cfg["retriever"] != "hybrid":
+        for i, q in enumerate(tr.query_strings):
+            tag = "" if i == 0 else f"@{i + 1}"  # list names: bm25, bm25@2, ... (expand)
+            if self.keyword is not None:
+                lists["bm25" + tag] = self._search("bm25", self.keyword, q, k, resolved,
+                                                   tokenizer=self.cfg["bm25"]["tokenizer"])
+            if self.dense is not None and tr.hyde_passage is None:
+                lists["dense" + tag] = self._search(
+                    "dense", self.dense, q, k, resolved,
+                    search=getattr(self.dense, "search_method", "exact"))
+        if self.dense is not None and tr.hyde_passage is not None:
+            lists["dense"] = self._search("dense", self.dense, tr.hyde_passage, k, resolved,
+                                          search=getattr(self.dense, "search_method", "exact"),
+                                          passage=True)
+        if len(lists) == 1:
             (name, hits), = lists.items()
             cands = [Candidate(chunk=c, scores={name: score, f"{name}_rank": rank})
                      for rank, (c, score) in enumerate(hits, 1)]
@@ -93,9 +107,11 @@ class Retriever:
                              for c in cands[:self.reranker.top_n]])
         return cands
 
-    def _search(self, name: str, searcher, question: str, k: int, filters, **attrs):
-        with tracing.span(name, k=k, filters=filters, **attrs) as s:
-            hits = searcher.search(question, k, filters)
+    def _search(self, name: str, searcher, question: str, k: int, filters,
+                passage: bool = False, **attrs):
+        with tracing.span(name, k=k, filters=filters, query=question, **attrs) as s:
+            hits = (searcher.search(question, k, filters, passage=True) if passage
+                    else searcher.search(question, k, filters))
             s.update(output=[[c.chunk_id, round(score, 4)] for c, score in hits])
         return hits
 

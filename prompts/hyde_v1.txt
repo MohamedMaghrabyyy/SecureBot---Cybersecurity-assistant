@@ -1,0 +1,5 @@
+Write a short passage (about 150 words) in the style of an OWASP Cheat Sheet section
+that would answer the question below. Write it as guidance, with no introduction
+and no mention of the question. It is used only for search, never shown to users.
+
+Question: {question}

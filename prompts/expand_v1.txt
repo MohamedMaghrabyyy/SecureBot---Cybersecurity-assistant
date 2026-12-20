@@ -1,0 +1,5 @@
+Write 3 different search queries that could find OWASP Cheat Sheet sections answering
+this question. Vary the wording: one plain-language, one using security terms,
+one naming the likely attack or control. Return a JSON list of 3 strings.
+
+Question: {question}

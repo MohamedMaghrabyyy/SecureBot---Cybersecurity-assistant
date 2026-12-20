@@ -26,7 +26,7 @@ rerank:
   top_n: 30
 per_sheet_cap: null        # dropped (2026-12-19); keep null
 auto_framework_filter: true   # on by default; one run with it off (design §9.3)
-query_transform: none      # none | rewrite | expand | hyde
+query_transform: hyde      # none | rewrite | expand | hyde; hyde chosen 2026-12-20 on dev_v3 (context recall 0.924, MRR 1.000, MAP@10 0.918; expand ties on recall, loses on MRR/MAP)
 context_token_budget: 4000   # tiktoken o200k_base; 2000 -> 4000 (2026-12-19); kept 2026-12-20: 6k and 8k add only weaker chunks with the LLM reranker (dev_v3)
 refusal_threshold: null    # tuned on dev
 models:
@@ -38,6 +38,9 @@ models:
 prompts:                   # prompt file versions in prompts/ (a change = a new file, never an edit)
   relevance_judge: relevance_judge_v1
   rerank_llm: rerank_llm_v1
+  rewrite: rewrite_v1
+  expand: expand_v1
+  hyde: hyde_v1
 embedding:
   batch_size: 32           # chunks per encode call on CPU
 eval:

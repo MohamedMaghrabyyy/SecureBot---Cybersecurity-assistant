@@ -101,14 +101,16 @@ class DenseRetriever:
                 raise RuntimeError(f"no HNSW index serves {self.strategy!r} for {self.model!r};"
                                    " apply sql/003_hnsw_index.sql")
 
-    def search(self, question: str, k: int,
-               filters: dict | None = None) -> list[tuple[Chunk, float]]:
+    def search(self, question: str, k: int, filters: dict | None = None,
+               passage: bool = False) -> list[tuple[Chunk, float]]:
         """The top k chunks, minus those the filters forbid (search, then cut: at most k).
-        `filters` are already resolved (resolve_filters)."""
+        `filters` are already resolved (resolve_filters). `passage=True` embeds the text as a
+        passage, without the query instruction (HyDE, design §7)."""
         mask = chunk_mask(self.chunks, filters)
         if mask is not None and not mask.any():
             return []  # nothing can pass: skip the model call
-        vec = self.embedder.embed_query(question)
+        vec = (self.embedder.embed_passages([question])[0] if passage
+               else self.embedder.embed_query(question))
         hits = dense_search(self.conn, vec, self.strategy, self.model, k,
                             search=self.search_method)
         return keep_allowed([(self.by_id[cid], sim) for cid, sim in hits], filters)

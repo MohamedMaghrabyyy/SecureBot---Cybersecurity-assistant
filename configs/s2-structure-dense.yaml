@@ -4,3 +4,4 @@ chunking: structure
 retriever: dense
 rerank: {enabled: false}
 dense: {search: exact}
+query_transform: none   # pinned 2026-12-20 when the default became hyde

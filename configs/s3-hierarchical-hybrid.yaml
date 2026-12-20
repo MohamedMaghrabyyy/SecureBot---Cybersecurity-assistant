@@ -3,3 +3,4 @@ run: {step: 3, mode: retrieval}
 chunking: hierarchical
 retriever: hybrid
 rerank: {enabled: false}
+query_transform: none   # pinned 2026-12-20 when the default became hyde
