@@ -139,7 +139,9 @@ def eval_run(
     config: Path = typer.Option(..., help="Run config overlay, e.g. configs/s1-fixed-bm25.yaml"),
     force: bool = typer.Option(False, help="Replace an existing results file"),
 ) -> None:
-    """One retrieval run: results/<set>/<run name>.json + an eval_runs row. Calls the judge LLM."""
+    """One run: results/<set>/<run name>.json + an eval_runs row. Calls the judge LLM;
+    end-to-end runs (run.mode: end_to_end) also generate answers and score them (Ragas,
+    citation judge)."""
     from securebot import tracing
     from securebot.eval.run import ResultExistsError, run_experiment
     from securebot.eval.run_config import load_run_config
@@ -152,10 +154,24 @@ def eval_run(
     with db.connect() as conn:
         judge, store, index, regions = _eval_parts(cfg, conn)
         retriever = Retriever.from_db(cfg, conn)
+        answerer = generation = None
+        if cfg["run"]["mode"] == "end_to_end":
+            from securebot.eval.citation_metrics import CitationJudge
+            from securebot.eval.generation_metrics import GenerationScorer
+            from securebot.eval.ragas_metrics import RagasScorer, make_metrics
+            from securebot.generate import Answerer
+            from securebot.generate.sections import load_section_info
+            from securebot.index.embed import Embedder
+            answerer = Answerer(cfg, retriever, load_section_info(conn))
+            embedder = retriever.dense.embedder if retriever.dense is not None else Embedder(cfg)
+            generation = GenerationScorer(
+                RagasScorer(make_metrics(cfg, embedder), cfg["eval"]["ragas_workers"]),
+                CitationJudge(cfg))
         typer.echo(f"{cfg['run']['name']} on {set_name}: {len(rows)} questions")
         try:
             result = run_experiment(set_name, cfg, rows, retriever, judge, store, index, regions,
-                                    force=force, conn=conn)
+                                    force=force, conn=conn, answerer=answerer,
+                                    generation=generation)
         except ResultExistsError as e:
             typer.echo(str(e), err=True)
             raise typer.Exit(code=1)
@@ -163,6 +179,16 @@ def eval_run(
             tracing.flush()
     m = result["metrics"]
     typer.echo(f"{_metrics_line(m)} | context tokens {m['context_tokens_mean']:.0f}")
+    if "generation" in m:
+        typer.echo(_generation_line(m["generation"]))
+
+
+def _generation_line(g: dict) -> str:
+    f = lambda v: "n/a" if v is None else f"{v:.3f}"
+    return (f"faithfulness {f(g['faithfulness'])} | answer relevancy {f(g['answer_relevancy'])}"
+            f" | citation accuracy {f(g['citation_accuracy'])} | refusal accuracy "
+            f"{f(g['refusal_accuracy'])} (missed {g['missed_refusals']}, false "
+            f"{g['false_refusals']}, gates {g['refusals_by_gate']})")
 
 
 @eval_app.command("rescore")
@@ -429,3 +455,20 @@ def ask(
         for n, c in enumerate(ans.context, 1):
             typer.echo(f"  [{n}] {c.chunk.chunk_id}")
     typer.echo(f"\ntimings (ms): {ans.timings_ms}")
+
+
+@eval_app.command("report")
+def eval_report(
+    set_name: str = typer.Option("test", "--set", help="Eval set whose results/<set>/ runs to report"),
+    readme: bool = typer.Option(False, help="Also copy the tables into README.md (between markers)"),
+) -> None:
+    """Results tables from saved runs (no search, no LLM) -> results/<set>/report.md."""
+    from securebot.eval.report import build_report, write_readme
+
+    text = build_report(set_name)
+    out = Path("results") / set_name / "report.md"
+    out.write_text(text, encoding="utf-8")
+    typer.echo(f"wrote {out}")
+    if readme:
+        write_readme(text)
+        typer.echo("updated README.md")

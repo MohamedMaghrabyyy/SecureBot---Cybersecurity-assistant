@@ -2798,5 +2798,11 @@
         "map@10": 0.3404761904761905
       }
     }
+  },
+  "langfuse": {
+    "run_name": "s4-overlap-hybrid-bge-8k (scored 2026-12-20 18:51 UTC)",
+    "scored_at": "2026-12-20T18:51:24.148772+00:00",
+    "experiment_id": "bf50201816ddf097",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=bf50201816ddf097"
   }
 }

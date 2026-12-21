@@ -1946,10 +1946,10 @@
   },
   "rescored_at": "2026-12-20T18:02:22.204262+00:00",
   "langfuse": {
-    "run_name": "s3-hierarchical-hybrid (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:25.382940+00:00",
-    "experiment_id": "86ceed96718ae25b",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=86ceed96718ae25b"
+    "run_name": "s3-hierarchical-hybrid (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:22.204262+00:00",
+    "experiment_id": "16019b9627623796",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=16019b9627623796"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

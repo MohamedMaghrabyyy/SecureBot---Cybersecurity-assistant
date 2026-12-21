@@ -2340,5 +2340,11 @@
         "map@10": 0.7579365079365079
       }
     }
+  },
+  "langfuse": {
+    "run_name": "s6-rewrite (scored 2026-12-20 20:41 UTC)",
+    "scored_at": "2026-12-20T20:41:55.211550+00:00",
+    "experiment_id": "d72a83c25cf47d80",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=d72a83c25cf47d80"
   }
 }

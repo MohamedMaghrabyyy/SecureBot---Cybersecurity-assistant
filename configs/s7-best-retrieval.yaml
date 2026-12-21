@@ -1,0 +1,3 @@
+# Step 7 (M7): best retrieval end to end: overlap + hybrid + LLM reranker, 4k, no transform.
+run: {step: 7, mode: end_to_end}
+query_transform: none

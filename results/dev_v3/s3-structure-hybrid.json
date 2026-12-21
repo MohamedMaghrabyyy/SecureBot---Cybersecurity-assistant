@@ -2513,10 +2513,10 @@
   },
   "rescored_at": "2026-12-20T18:02:22.915061+00:00",
   "langfuse": {
-    "run_name": "s3-structure-hybrid (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:26.171271+00:00",
-    "experiment_id": "6ed661878bb1b039",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=6ed661878bb1b039"
+    "run_name": "s3-structure-hybrid (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:22.915061+00:00",
+    "experiment_id": "3de8fe59b6c36391",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=3de8fe59b6c36391"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

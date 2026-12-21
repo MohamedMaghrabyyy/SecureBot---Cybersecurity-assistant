@@ -2373,5 +2373,11 @@
         "map@10": 0.9166666666666666
       }
     }
+  },
+  "langfuse": {
+    "run_name": "s6-expand (scored 2026-12-20 20:45 UTC)",
+    "scored_at": "2026-12-20T20:45:28.301803+00:00",
+    "experiment_id": "35b8f781fe1be138",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=35b8f781fe1be138"
   }
 }

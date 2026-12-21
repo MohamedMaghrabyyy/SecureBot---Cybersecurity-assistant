@@ -2293,5 +2293,11 @@
         "map@10": 0.8771768707482992
       }
     }
+  },
+  "langfuse": {
+    "run_name": "s6-hyde (scored 2026-12-20 20:49 UTC)",
+    "scored_at": "2026-12-20T20:49:28.116092+00:00",
+    "experiment_id": "f34603303d74636f",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=f34603303d74636f"
   }
 }

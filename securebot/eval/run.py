@@ -4,7 +4,8 @@ For each question: retrieve -> fill the context -> (answerable rows) judge the t
 chunks plus every context chunk (yes/no, cached) -> score: context recall and MRR against the
 question's seed sections, context precision and precision@5 from the judge's labels
 (eval/ranking_metrics.py). Writes `results/<set>/<run name>.json` and an `eval_runs` row.
-Retrieval mode only (steps 0-6); end-to-end runs (step 7) come later. Part 2, the LangFuse
+End-to-end runs (step 7, `run.mode: end_to_end`) answer each question with the Answerer and
+add answer-quality scores (eval/generation_metrics.py). Part 2, the LangFuse
 experiment, is `langfuse_experiment.publish_run` (`securebot eval publish`), run on the
 saved file.
 
@@ -14,6 +15,7 @@ Every question's ranked and context chunk IDs are saved, so `rescore` can re-sco
 
 import json
 import subprocess
+from dataclasses import asdict
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from securebot import tracing
+from securebot.eval.generation_metrics import GEN_METRICS, summarize
 from securebot.eval.ranking_metrics import (DEFAULT_K, SeedRegions, average_precision_at_k,
                                             context_precision, context_recall, mean,
                                             precision_at_k, rank_sections, recall_at_k,
@@ -125,6 +128,9 @@ def aggregate(per_question: list[dict]) -> dict:
                           **{RENAMED.get(m, m): mean([r["scores"][m] for r in rs])
                              for m in METRICS}}
                       for t, rs in sorted(by_type.items())}
+    gen = summarize(per_question)
+    if gen:
+        out["generation"] = gen
     return out
 
 
@@ -163,23 +169,32 @@ def label_run(path: Path, judge: RelevanceJudge, rows: list[dict], index: ChunkI
 
 def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge: RelevanceJudge,
                    store: LabelStore, index: ChunkIndex, regions: SeedRegions,
-                   results_dir: Path = RESULTS_DIR, force: bool = False, conn=None) -> dict:
+                   results_dir: Path = RESULTS_DIR, force: bool = False, conn=None,
+                   answerer=None, generation=None) -> dict:
+    """`answerer` (an Answerer over `retriever`) and `generation` (a GenerationScorer) are
+    needed for end-to-end runs only."""
     run = cfg["run"]
-    if run["mode"] != "retrieval":
-        raise NotImplementedError("end-to-end runs (step 7) need generation (M6)")
+    e2e = run["mode"] == "end_to_end"
+    if e2e and (answerer is None or generation is None):
+        raise ValueError("an end-to-end run needs an answerer and a generation scorer")
     out_path = Path(results_dir) / set_name / f"{run['name']}.json"
     if out_path.exists() and not force:
         raise ResultExistsError(f"{out_path} exists; pass --force to replace it")
     workers = cfg["eval"]["judge_workers"]
 
     per_question = []
+    contexts: dict[str, list[str]] = {}
     for row in rows:
         with tracing.span("question", run=run["name"], dataset=set_name, question_id=row["id"],
                           question_type=row["type"]) as s:
             t0 = time.perf_counter()
             filters = resolve_filters(row["question"], None, cfg)
-            cands = retriever.retrieve(row["question"], filters)
-            ctx = assemble_context(cands, cfg, retriever.parents)
+            if e2e:
+                ans = answerer.answer(row["question"], filters)
+                cands, ctx = answerer.last_candidates, ans.context
+            else:
+                cands = retriever.retrieve(row["question"], filters)
+                ctx = assemble_context(cands, cfg, retriever.parents)
             latency_ms = round((time.perf_counter() - t0) * 1000)
             rec = {"id": row["id"], "type": row["type"], "answerable": row["answerable"],
                    "seed_sections": row["seed_sections"], "filters": filters, "latency_ms": latency_ms,
@@ -194,11 +209,24 @@ def run_experiment(set_name: str, cfg: dict, rows: list[dict], retriever, judge:
             if tr is not None and cfg.get("query_transform", "none") != "none":
                 rec["query_strings"] = tr.query_strings  # the HyDE passage is kept for reading only
                 rec["hyde_passage"] = tr.hyde_passage
+            if e2e:
+                rec |= {"answer": ans.text, "refused": ans.refused,
+                        "refusal_gate": ans.refusal_gate,
+                        "citations": [asdict(c) for c in ans.citations],
+                        "timings_ms": ans.timings_ms}
+                contexts[row["id"]] = [c.chunk.text for c in ctx]
             if row["answerable"]:
                 _judge_all(judge, row, [c.chunk for c in cands[:DEFAULT_K]] +
                            [c.chunk for c in ctx], workers)
             s.update(output=rec["context_chunk_ids"], context_tokens=rec["context_tokens"])
         per_question.append(rec)
+
+    if e2e:
+        generation.score(per_question, {r["id"]: r for r in rows}, contexts)
+        for rec in per_question:
+            for name in GEN_METRICS + ("refusal_correct",):
+                if rec["generation"].get(name) is not None:
+                    tracing.score(rec.get("trace_id"), name, rec["generation"][name])
 
     result = {"run_name": run["name"], "dataset": set_name, "step": run["step"],
               "mode": run["mode"], "created_at": datetime.now(timezone.utc).isoformat(),

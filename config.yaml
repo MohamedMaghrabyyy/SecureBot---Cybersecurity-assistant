@@ -42,7 +42,10 @@ prompts:                   # prompt file versions in prompts/ (a change = a new 
   expand: expand_v1
   hyde: hyde_v1
   answer: answer_v1
+  citation_judge: citation_judge_v1
 embedding:
   batch_size: 32           # chunks per encode call on CPU
 eval:
   judge_workers: 8         # relevance-judge calls sent at once (each takes ~4-7 s)
+  ragas_workers: 4         # Ragas metric calls at once (each is several LLM calls)
+  ragas_max_tokens: 8192   # gpt-6-luna reasons before its structured reply; 1024 truncates

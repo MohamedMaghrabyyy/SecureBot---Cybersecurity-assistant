@@ -48,6 +48,7 @@ class Answerer:
         self.system = (PROMPTS_DIR / f"{self.prompt_version}.txt").read_text(encoding="utf-8")
         self.cache_dir = Path(cache_dir)
         self._client = client
+        self.last_candidates: list[Candidate] = []  # the ranked list behind the latest answer
 
     @property
     def client(self) -> Any:
@@ -93,7 +94,7 @@ class Answerer:
 
     def stream(self, question: str, filters: dict | None = None) -> Iterator[dict]:
         t0 = time.perf_counter()
-        cands = self.retriever.retrieve(question, filters)
+        cands = self.last_candidates = self.retriever.retrieve(question, filters)
         timings = dict(getattr(self.retriever, "last_timings", {}) or {})
         timings.setdefault("retrieve", round((time.perf_counter() - t0) * 1000))
         with tracing.span("context") as s:

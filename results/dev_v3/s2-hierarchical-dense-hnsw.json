@@ -2496,10 +2496,10 @@
   },
   "rescored_at": "2026-12-20T18:02:20.827367+00:00",
   "langfuse": {
-    "run_name": "s2-hierarchical-dense-hnsw (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:22.897194+00:00",
-    "experiment_id": "1e7497688aa634d4",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=1e7497688aa634d4"
+    "run_name": "s2-hierarchical-dense-hnsw (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:20.827367+00:00",
+    "experiment_id": "88243152c2c0a986",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=88243152c2c0a986"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

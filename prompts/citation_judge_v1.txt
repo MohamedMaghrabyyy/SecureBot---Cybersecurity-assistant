@@ -1,0 +1,13 @@
+You check one citation in an answer about application security.
+
+Claim from the answer:
+{claim}
+
+Source cited for it (an excerpt from the OWASP Cheat Sheet Series):
+{source}
+
+Does the source support the claim? Answer SUPPORTED if the source states what the claim says,
+or the part of it this source is cited for when the claim cites several sources. Answer
+NOT_SUPPORTED if the source does not say it, says something different, or only mentions the
+topic.
+Reply with exactly one word: SUPPORTED or NOT_SUPPORTED.

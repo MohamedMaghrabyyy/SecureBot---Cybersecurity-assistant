@@ -2245,5 +2245,11 @@
     }
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists",
-  "rescored_at": "2026-12-20T18:02:24.013990+00:00"
+  "rescored_at": "2026-12-20T18:02:24.013990+00:00",
+  "langfuse": {
+    "run_name": "s4-overlap-hybrid-rerank-bge (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:24.013990+00:00",
+    "experiment_id": "34d5872ec75e778b",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=34d5872ec75e778b"
+  }
 }

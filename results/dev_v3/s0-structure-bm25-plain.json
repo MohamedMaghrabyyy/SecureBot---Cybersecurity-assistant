@@ -3064,10 +3064,10 @@
   },
   "rescored_at": "2026-12-20T18:02:14.401711+00:00",
   "langfuse": {
-    "run_name": "s0-structure-bm25-plain (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:16.578119+00:00",
-    "experiment_id": "397c3e1464fbc203",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=397c3e1464fbc203"
+    "run_name": "s0-structure-bm25-plain (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:14.401711+00:00",
+    "experiment_id": "60db9490c246069e",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=60db9490c246069e"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

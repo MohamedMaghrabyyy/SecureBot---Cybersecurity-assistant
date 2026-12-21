@@ -2524,10 +2524,10 @@
   },
   "rescored_at": "2026-12-20T18:02:18.887548+00:00",
   "langfuse": {
-    "run_name": "s1-hierarchical-bm25 (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:20.968305+00:00",
-    "experiment_id": "21416efe770765d5",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=21416efe770765d5"
+    "run_name": "s1-hierarchical-bm25 (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:18.887548+00:00",
+    "experiment_id": "69f4d73bb3f2f7bf",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=69f4d73bb3f2f7bf"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

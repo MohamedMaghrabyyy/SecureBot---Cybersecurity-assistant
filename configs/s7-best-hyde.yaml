@@ -1,0 +1,2 @@
+# Step 7 (M7): best retrieval + best transform end to end: the default config (overlap + hybrid + HyDE + LLM reranker, 4k).
+run: {step: 7, mode: end_to_end}

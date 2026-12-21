@@ -2255,10 +2255,10 @@
   },
   "rescored_at": "2026-12-20T18:02:22.585136+00:00",
   "langfuse": {
-    "run_name": "s3-overlap-hybrid (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:25.895894+00:00",
-    "experiment_id": "8bcb60f1d39a6e3b",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=8bcb60f1d39a6e3b"
+    "run_name": "s3-overlap-hybrid (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:22.585136+00:00",
+    "experiment_id": "b005f525b99e8cbe",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=b005f525b99e8cbe"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

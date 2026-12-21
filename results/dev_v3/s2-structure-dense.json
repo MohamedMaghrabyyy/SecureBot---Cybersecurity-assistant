@@ -3108,10 +3108,10 @@
   },
   "rescored_at": "2026-12-20T18:02:21.407062+00:00",
   "langfuse": {
-    "run_name": "s2-structure-dense (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:24.696037+00:00",
-    "experiment_id": "c6b698251c80bdbf",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=c6b698251c80bdbf"
+    "run_name": "s2-structure-dense (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:21.407062+00:00",
+    "experiment_id": "eecf203cca5f4ace",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=eecf203cca5f4ace"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

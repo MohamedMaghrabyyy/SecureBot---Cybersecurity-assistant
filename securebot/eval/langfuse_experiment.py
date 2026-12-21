@@ -20,6 +20,10 @@ from securebot.eval.datasets import dataset_name
 
 ITEM_SCORES = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
                "precision@10", "rr", "ap@10")
+GEN_ITEM_SCORES = ("refusal_correct", "faithfulness", "answer_relevancy", "citation_accuracy",
+                   "ragas_context_precision", "ragas_context_recall")
+GEN_RUN_SCORES = ("refusal_accuracy", "faithfulness", "answer_relevancy", "citation_accuracy",
+                  "ragas_context_precision", "ragas_context_recall")
 RUN_SCORES = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
               "precision@10", "mrr", "map@10", "context_tokens_mean")
 TOP_N_SHOWN = 10
@@ -66,6 +70,9 @@ def item_output(rec: dict) -> dict:
         "filters": rec["filters"],
         "seed_sections": rec.get("seed_sections", []),
         "original_trace_id": rec.get("trace_id"),  # the run's own trace: bm25, context, judge spans
+        **({"answer": rec["answer"], "refused": rec["refused"],
+            "refusal_gate": rec.get("refusal_gate"), "citations": rec.get("citations", [])}
+           if "answer" in rec else {}),
     }
 
 
@@ -101,13 +108,17 @@ def publish_run(client: Any, path: Path, force: bool = False) -> str | None:
 
     def item_scores(*, input, output, expected_output, metadata, **_):
         rec = recs[f"{ds_name}-{metadata['id']}"]
+        gen = [Evaluation(name=n, value=float(v)) for n, v in rec.get("generation", {}).items()
+               if n in GEN_ITEM_SCORES and v is not None]  # end-to-end runs (step 7)
         if not rec["answerable"]:
-            return []  # unanswerable rows have no pool, so no retrieval scores
-        return [Evaluation(name=n, value=float(rec["scores"][n])) for n in ITEM_SCORES]
+            return gen  # unanswerable rows have no seeds, so no retrieval scores
+        return [Evaluation(name=n, value=float(rec["scores"][n])) for n in ITEM_SCORES] + gen
 
     def run_scores(*, item_results, **_):
         m = result["metrics"]
-        return [Evaluation(name=n, value=float(m[n])) for n in RUN_SCORES]
+        g = m.get("generation", {})
+        return [Evaluation(name=n, value=float(m[n])) for n in RUN_SCORES] + [
+            Evaluation(name=n, value=float(g[n])) for n in GEN_RUN_SCORES if g.get(n) is not None]
 
     exp = client.run_experiment(  # data = only this run's items, so a subset run is fine
         name=result["run_name"], run_name=run_name, data=items,

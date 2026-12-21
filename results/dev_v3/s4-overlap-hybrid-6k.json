@@ -2529,5 +2529,11 @@
         "map@10": 0.3404761904761905
       }
     }
+  },
+  "langfuse": {
+    "run_name": "s4-overlap-hybrid-6k (scored 2026-12-20 18:10 UTC)",
+    "scored_at": "2026-12-20T18:10:49.838932+00:00",
+    "experiment_id": "98a6f5704f88fda8",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=98a6f5704f88fda8"
   }
 }

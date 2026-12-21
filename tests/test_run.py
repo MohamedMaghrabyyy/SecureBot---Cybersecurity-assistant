@@ -167,12 +167,6 @@ def test_rescore_refuses_another_judge(setup):
         R.rescore(setup.path, setup.judge, setup.store, setup.index, REGIONS)
 
 
-def test_end_to_end_mode_is_not_built_yet(setup):
-    c = cfg(100)
-    c["run"]["mode"] = "end_to_end"
-    with pytest.raises(NotImplementedError, match="M6"):
-        R.run_experiment("dev", c, ROWS, FixedRetriever([C1]), setup.judge, setup.store,
-                         setup.index, REGIONS)
 
 
 def test_save_eval_run_writes_one_row():

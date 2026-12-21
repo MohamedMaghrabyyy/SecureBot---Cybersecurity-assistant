@@ -2297,10 +2297,10 @@
   },
   "rescored_at": "2026-12-20T18:02:22.037376+00:00",
   "langfuse": {
-    "run_name": "s3-fixed-hybrid (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:25.030850+00:00",
-    "experiment_id": "1278c0bdfada5b7b",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=1278c0bdfada5b7b"
+    "run_name": "s3-fixed-hybrid (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:22.037376+00:00",
+    "experiment_id": "2867ff1767cd2e66",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=2867ff1767cd2e66"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }

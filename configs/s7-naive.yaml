@@ -1,0 +1,6 @@
+# Step 7 (M7): naive end to end: fixed chunks + dense search, no reranker, no transform (design.md §9.3).
+run: {step: 7, mode: end_to_end}
+chunking: fixed
+retriever: dense
+rerank: {enabled: false}
+query_transform: none

@@ -1,34 +1,284 @@
-# SecureBot---Cybersecurity-assistant
-An AI assistant that answers web application security questions using OWASP's security guides, with a source for every answer.
+# SecureBot: a cybersecurity assistant grounded in the OWASP Cheat Sheets
 
-## How retrieval is evaluated: our own judge, and Ragas only where it adds something
+SecureBot answers web-application security questions from the
+[OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/) (144 sheets, pinned commit
+`ad0e0e6`). Every claim cites a sheet and section, the links are built by code (the model only
+writes `[n]`), and a question the sheets don't cover gets a fixed refusal.
 
-Every search configuration is scored with **MRR** and **MAP@10**. Relevance comes from an LLM judge
-that reads each of a run's top 10 chunks next to the question and its reference answer and replies
-`RELEVANT` or `NOT_RELEVANT`. [Ragas](https://docs.ragas.io/) is used too, but only from the
-query-transform stage on. The table explains why we didn't use Ragas for everything:
+On the 50-question test set (42 answerable, 8 not), the final system finds **90.5%** of the seed
+sections, puts a relevant chunk first or near the top (**MRR 0.846**), stays **97.6% faithful** to
+its sources, and refuses **8 of 8** unanswerable questions with **no** false refusals.
 
-| | Our relevance judge + MRR/MAP | Ragas for everything |
-| --- | --- | --- |
-| What gets scored | **Sections**: each chunk is mapped to its section, repeats dropped | **Chunks**, as retrieved |
-| Fair across chunking strategies | Yes | No: cutting one section into three pieces earns three "relevant" hits for the same finding |
-| LLM calls | Once per question + chunk, ever (cached) | Again on every run |
-| Missed results lower the score | Yes: MAP divides by every relevant section any run found (pooling) | Context precision no; context recall yes |
-| Control | Our versioned prompt, about 60 lines of code | Library prompts and metric names change between releases |
-| Grades written answers | No | Yes: faithfulness, answer relevancy |
+## Example answers (test set, final system)
 
-**Example.** The answer lives in one section, `Password Storage › Argon2id`. The hierarchical chunker
-returns three small pieces of it in the top 3; the structure-aware chunker returns one chunk holding
-all of it. Both found the same thing. Chunk-level scoring would rank the hierarchical chunker higher
-only because it cuts finer; section-level scoring gives both the same score.
+**q038, everyday wording.** *"Someone could type a script into our comment box and it would run in other visitors' browsers. How do we stop that?"*
 
-**So the split is:**
+> Treat comments as untrusted data. Render them as text using your framework's default escaping, or use HTML entity encoding when placing them in an HTML body; this displays the content without executing it as code. [1][2][3]
+>
+> If comments are meant to contain HTML, sanitize them with a maintained HTML sanitizer instead. [1][4]
+>
+> [1] Cross Site Scripting Prevention › [Output Encoding](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#output-encoding) · [2][3] › [XSS Prevention Rules Summary](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#xss-prevention-rules-summary) · [4] › [Dangerous Contexts](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#dangerous-contexts)
 
-| Stage | Tool |
-| --- | --- |
-| Comparing search setups (tokenizer, chunking, keyword / semantic / hybrid, reranker, filter) | Our judge + MRR/MAP |
-| Query transforms (rewrite, expand, HyDE) | Plus Ragas **context recall**: are all the reference facts in what was retrieved? |
-| End-to-end answers | Plus Ragas **faithfulness** and **answer relevancy**, our citation accuracy and refusal accuracy |
+**q010, direct.** *"How do I stop attackers from forging JWTs with the "none" algorithm?"*
 
-The judge is the same model that writes the answers (GPT-6 Luna), a known self-grading bias, so 30
-of its relevance labels are checked by hand and the agreement rate is reported with the results.
+> Ensure your JWT parser rejects `"alg":"none"`; recent JWT libraries should disable it by default. [1] Also require JWTs to be integrity-protected with a signature or MAC, and do not allow unsecured JWTs. [2]
+>
+> [1] JSON Web Token › [Unsecured JWTs](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html#unsecured-jwts) · [2] REST Security › [JWT](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#jwt)
+
+**q043, not covered.** *"What is the CVSS score of the Log4Shell vulnerability?"*
+
+> The OWASP Cheat Sheets don't cover this question.
+
+## How it works
+
+```
+question
+  → HyDE: the LLM writes a short cheat-sheet-style passage (used only for search)
+  → BM25 on the question  +  dense search (bge-base, pgvector HNSW) on the passage, top 50 each
+  → reciprocal rank fusion (k = 60), top 30
+  → LLM reranker: one call orders the 30 chunks for the original question
+  → fill a 4,000-token context, numbered [1]..[n]
+  → answer (streamed) → map [n] to sheet, section and URL; drop bad markers; remove code not in a cited chunk
+```
+
+- **Offline:** the sheets are parsed into a section tree (3,355 sections with stable IDs), cut by
+  one of four chunkers (fixed, overlapping, structure-aware, hierarchical), embedded locally with
+  `BAAI/bge-base-en-v1.5` and stored in Postgres + pgvector.
+- **Every stage is a config switch** (`config.yaml`); each experiment is one small overlay file in
+  `configs/`. No RAG framework: BM25, fusion, the rerankers and the metrics are plain Python.
+- **Every LLM call is cached** (transforms, reranker, answers, judges), so reruns are free and
+  repeatable even though `gpt-6-luna` has no temperature 0.
+- **Tracing:** each request and eval question is one LangFuse trace (transform, bm25, dense,
+  fusion, rerank, context, generate, postcheck); saved runs are published as LangFuse experiments.
+
+## Quick start
+
+```bash
+cp .env.example .env              # OPENAI_API_KEY, DATABASE_URL, optional LangFuse keys
+docker compose up -d              # Postgres 16 + pgvector
+uv sync                           # Python 3.12 environment from uv.lock
+uv run securebot ingest           # clone the pinned corpus, parse sheets and sections
+uv run securebot index --strategy all   # chunk + embed (CPU; about 3 h the first time, resumable)
+uv run securebot ask "How should I store user passwords?"     # streamed, cited answer
+uv run uvicorn securebot.api.app:app                          # page + API at http://localhost:8000
+```
+
+API: `POST /ask`, `POST /ask/stream` (server-sent events), `POST /retrieve` (ranked chunks with
+every stage's score), `GET /sheets/{id}`, `GET /health`.
+
+Evaluation: `securebot eval run --set test --config configs/<name>.yaml`, then
+`securebot eval report --set test --readme` regenerates the tables below from `results/test/`.
+
+## Results (test set)
+
+Every choice was made on the dev set (`dev_v3`, 15 questions); the test set was run once, at the
+end, only to report. The tables between the markers are generated from `results/test/`.
+
+<!-- results:start -->
+Set `test`: 50 questions, 42 answerable. Generated by `securebot eval report --set test` from `results/test/`.
+
+### Retrieval
+
+Context recall, R@k, MRR and MAP@10 come from the seed sections (no judge); context precision and P@k from the yes/no relevance judge. Time / q is measured with whatever LLM caches earlier runs left (runs that share a transform or rerank call read it from the cache), so compare it only roughly; first-call timings are in results/m6-summary.md.
+
+| Configuration | Context recall | Context precision | R@5 | R@10 | P@5 | P@10 | MRR | MAP@10 | Tokens | Time / q |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Structure + BM25, `plain` tokenizer | 0.702 | 0.435 | 0.464 | 0.571 | 0.605 | 0.545 | 0.360 | 0.298 | 4,086 | 0.1 s |
+| Structure + BM25, `security` tokenizer | 0.726 | 0.431 | 0.488 | 0.571 | 0.605 | 0.536 | 0.340 | 0.285 | 4,079 | 0.1 s |
+| Fixed + BM25 | 0.667 | 0.559 | 0.571 | 0.619 | 0.705 | 0.607 | 0.431 | 0.381 | 4,163 | 0.1 s |
+| Overlap + BM25 | 0.726 | 0.596 | 0.595 | 0.679 | 0.729 | 0.636 | 0.451 | 0.401 | 4,155 | 0.1 s |
+| Structure + BM25 | 0.702 | 0.435 | 0.464 | 0.571 | 0.605 | 0.545 | 0.360 | 0.298 | 4,086 | 0.1 s |
+| Hierarchical + BM25 | 0.631 | 0.548 | 0.440 | 0.548 | 0.571 | 0.502 | 0.310 | 0.250 | 4,269 | 0.1 s |
+| Fixed + dense | 0.762 | 0.571 | 0.595 | 0.690 | 0.752 | 0.610 | 0.529 | 0.466 | 4,154 | 0.3 s |
+| Overlap + dense | 0.821 | 0.609 | 0.702 | 0.810 | 0.776 | 0.643 | 0.692 | 0.633 | 4,151 | 0.3 s |
+| Structure + dense | 0.774 | 0.460 | 0.607 | 0.679 | 0.714 | 0.605 | 0.502 | 0.448 | 4,109 | 0.3 s |
+| Hierarchical + dense | 0.726 | 0.595 | 0.631 | 0.679 | 0.705 | 0.595 | 0.494 | 0.443 | 4,277 | 0.3 s |
+| Fixed + hybrid | 0.857 | 0.604 | 0.631 | 0.762 | 0.752 | 0.657 | 0.515 | 0.460 | 4,181 | 0.3 s |
+| Overlap + hybrid | 0.857 | 0.647 | 0.690 | 0.786 | 0.781 | 0.698 | 0.562 | 0.509 | 4,163 | 0.4 s |
+| Structure + hybrid | 0.798 | 0.484 | 0.571 | 0.714 | 0.662 | 0.598 | 0.438 | 0.364 | 4,127 | 0.4 s |
+| Hierarchical + hybrid | 0.655 | 0.596 | 0.548 | 0.571 | 0.652 | 0.576 | 0.402 | 0.325 | 4,358 | 0.3 s |
+| Overlap + hybrid + MiniLM cross-encoder | 0.774 | 0.649 | 0.595 | 0.714 | 0.757 | 0.681 | 0.479 | 0.426 | 4,161 | 9.5 s |
+| Overlap + hybrid + bge cross-encoder | 0.798 | 0.690 | 0.631 | 0.774 | 0.810 | 0.719 | 0.598 | 0.548 | 4,155 | 52.7 s |
+| Overlap + hybrid + LLM reranker | 0.929 | 0.838 | 0.869 | 0.929 | 0.995 | 0.890 | 0.805 | 0.739 | 4,157 | 4.7 s |
+| … + rewrite | 0.917 | 0.846 | 0.917 | 0.917 | 0.995 | 0.907 | 0.860 | 0.778 | 4,149 | 6.5 s |
+| … + expand | 0.929 | 0.867 | 0.881 | 0.929 | 1.000 | 0.926 | 0.832 | 0.761 | 4,159 | 7.8 s |
+| … + HyDE | 0.905 | 0.882 | 0.845 | 0.905 | 1.000 | 0.933 | 0.846 | 0.769 | 4,168 | 1.1 s |
+| Naive: fixed + dense, no reranker | 0.762 | 0.571 | 0.595 | 0.690 | 0.752 | 0.610 | 0.529 | 0.466 | 4,154 | 1.9 s |
+| Best retrieval (overlap + hybrid + LLM reranker) | 0.929 | 0.838 | 0.869 | 0.929 | 0.995 | 0.890 | 0.805 | 0.739 | 4,157 | 1.9 s |
+| Best retrieval + HyDE (the final system) | 0.905 | 0.882 | 0.845 | 0.905 | 1.000 | 0.933 | 0.846 | 0.769 | 4,168 | 10.4 s |
+
+### End to end
+
+Faithfulness, answer relevancy and the Ragas context metrics come from Ragas 0.4.4; citation accuracy from our citation judge; refusal accuracy from the `answerable` flag (all questions).
+
+| Configuration | Faithfulness | Answer relevancy | Citation accuracy | Refusal accuracy | Ragas ctx precision | Ragas ctx recall | Missed refusals | False refusals | Refused by | Time / q |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Naive: fixed + dense, no reranker | 0.971 | 0.833 | 0.853 | 1.000 | 0.759 | 0.948 | 0 | 0 | model 8 | 1.9 s |
+| Best retrieval (overlap + hybrid + LLM reranker) | 0.954 | 0.816 | 0.832 | 1.000 | 0.949 | 0.954 | 0 | 0 | model 8 | 1.9 s |
+| Best retrieval + HyDE (the final system) | 0.976 | 0.799 | 0.786 | 1.000 | 0.945 | 0.962 | 0 | 0 | model 8 | 10.4 s |
+
+### Paired bootstrap, 95% intervals (1,000 resamples, seed 0)
+
+| Step | Metric | Before | After | Difference (95% CI) |
+|---|---|---|---|---|
+| hybrid vs BM25 (overlap) | Context recall | 0.726 | 0.857 | +0.131 (+0.048 to +0.226) |
+| hybrid vs BM25 (overlap) | MRR | 0.451 | 0.562 | +0.111 (+0.047 to +0.180) |
+| hybrid vs BM25 (overlap) | MAP@10 | 0.401 | 0.509 | +0.107 (+0.045 to +0.167) |
+| hybrid vs dense (overlap) | Context recall | 0.821 | 0.857 | +0.036 (-0.071 to +0.143) |
+| hybrid vs dense (overlap) | MRR | 0.692 | 0.562 | -0.129 (-0.227 to -0.041) |
+| hybrid vs dense (overlap) | MAP@10 | 0.633 | 0.509 | -0.124 (-0.214 to -0.039) |
+| overlap vs fixed (hybrid) | Context recall | 0.857 | 0.857 | +0.000 (-0.036 to +0.036) |
+| overlap vs fixed (hybrid) | MRR | 0.515 | 0.562 | +0.048 (-0.037 to +0.142) |
+| overlap vs fixed (hybrid) | MAP@10 | 0.460 | 0.509 | +0.049 (-0.036 to +0.142) |
+| + LLM reranker | Context recall | 0.857 | 0.929 | +0.071 (+0.012 to +0.143) |
+| + LLM reranker | MRR | 0.562 | 0.805 | +0.243 (+0.116 to +0.362) |
+| + LLM reranker | MAP@10 | 0.509 | 0.739 | +0.231 (+0.120 to +0.343) |
+| + HyDE | Context recall | 0.929 | 0.905 | -0.024 (-0.107 to +0.060) |
+| + HyDE | MRR | 0.805 | 0.846 | +0.041 (-0.050 to +0.143) |
+| + HyDE | MAP@10 | 0.739 | 0.769 | +0.029 (-0.052 to +0.111) |
+| HyDE vs expand | Context recall | 0.929 | 0.905 | -0.024 (-0.107 to +0.036) |
+| HyDE vs expand | MRR | 0.832 | 0.846 | +0.014 (-0.091 to +0.111) |
+| HyDE vs expand | MAP@10 | 0.761 | 0.769 | +0.008 (-0.081 to +0.089) |
+| final vs naive (end to end) | Context recall | 0.762 | 0.905 | +0.143 (+0.024 to +0.274) |
+| final vs naive (end to end) | MRR | 0.529 | 0.846 | +0.317 (+0.181 to +0.458) |
+| final vs naive (end to end) | MAP@10 | 0.466 | 0.769 | +0.303 (+0.163 to +0.434) |
+
+### Answer-quality means with 95% intervals
+
+| Configuration | Metric | Mean (95% CI) | n |
+|---|---|---|---|
+| Naive: fixed + dense, no reranker | faithfulness | 0.971 (0.949 to 0.989) | 42 |
+| Naive: fixed + dense, no reranker | answer relevancy | 0.833 (0.804 to 0.861) | 42 |
+| Naive: fixed + dense, no reranker | citation accuracy | 0.853 (0.785 to 0.907) | 42 |
+| Naive: fixed + dense, no reranker | refusal accuracy | 1.000 (1.000 to 1.000) | 50 |
+| Best retrieval (overlap + hybrid + LLM reranker) | faithfulness | 0.954 (0.904 to 0.991) | 42 |
+| Best retrieval (overlap + hybrid + LLM reranker) | answer relevancy | 0.816 (0.785 to 0.846) | 42 |
+| Best retrieval (overlap + hybrid + LLM reranker) | citation accuracy | 0.832 (0.754 to 0.900) | 42 |
+| Best retrieval (overlap + hybrid + LLM reranker) | refusal accuracy | 1.000 (1.000 to 1.000) | 50 |
+| Best retrieval + HyDE (the final system) | faithfulness | 0.976 (0.952 to 0.994) | 42 |
+| Best retrieval + HyDE (the final system) | answer relevancy | 0.799 (0.765 to 0.831) | 42 |
+| Best retrieval + HyDE (the final system) | citation accuracy | 0.786 (0.716 to 0.852) | 42 |
+| Best retrieval + HyDE (the final system) | refusal accuracy | 1.000 (1.000 to 1.000) | 50 |
+
+### By question type
+
+| Question type | n | Overlap + hybrid + LLM reranker | … + rewrite | … + expand | … + HyDE |
+|---|---|---|---|---|---|
+| concept | 6 | 1.000 | 1.000 | 1.000 | 1.000 |
+| cross_sheet | 7 | 0.929 | 0.786 | 0.786 | 0.857 |
+| direct | 10 | 1.000 | 1.000 | 1.000 | 1.000 |
+| exact_term | 5 | 1.000 | 1.000 | 1.000 | 1.000 |
+| lay_terminology | 6 | 0.667 | 1.000 | 0.833 | 0.583 |
+| scenario | 8 | 0.938 | 0.750 | 0.938 | 0.938 |
+
+(context recall per question type)
+
+### Lowest-scoring answerable questions (final system)
+
+| Question | Type | Context recall | MRR | Faithfulness | Refused |
+|---|---|---|---|---|---|
+| q041 | lay_terminology | 0.000 | 0.000 | 0.667 | False |
+| q038 | lay_terminology | 0.000 | 0.000 | 1.000 | False |
+| q029 | cross_sheet | 0.500 | 1.000 | 0.923 | False |
+| q024 | scenario | 0.500 | 1.000 | 1.000 | False |
+| q028 | cross_sheet | 0.500 | 1.000 | 1.000 | False |
+<!-- results:end -->
+
+## What the experiments showed
+
+- **Hybrid beats either search alone on recall.** On test, overlap + hybrid finds 85.7% of seed
+  sections vs 72.6% for BM25 (paired 95% CI +4.8 to +22.6 points). Dense alone ranks its first hit
+  higher than hybrid before reranking (MRR 0.69 vs 0.56), which the reranker then fixes.
+- **The LLM reranker is the biggest single gain.** +24 points MRR and +23 points MAP@10 on test
+  (intervals well above zero), +7 points context recall. Two cross-encoders (MiniLM-L-6,
+  bge-reranker-base), trained on web-search data, moved seed chunks down about as often as up.
+- **Chunking matters less once the reranker is on.** Overlapping 400-token windows won on dev; on
+  test, fixed and overlap tie on recall. The hierarchical chunker's tiny children lose recall at
+  a fixed token budget.
+- **Query transforms: a dev win that did not carry over.** On dev, HyDE raised context recall from
+  0.809 to 0.924 and was chosen. On test it is within noise of no transform (−2.4 points recall,
+  CI −10.7 to +6.0; +4 points MRR, CI −5 to +14). Rewrite helped everyday-wording questions
+  (lay terminology 1.000 vs 0.667) but hurt cross-sheet ones. HyDE stays as chosen (changing it
+  now would be tuning on the test set), and it costs ~4–15 s per new question; with 12 dev
+  questions the choice was always going to be noisy.
+- **Answer-quality metrics do not reward better retrieval.** The naive system (fixed + dense, no
+  reranker) scores as high on faithfulness (0.971), answer relevancy and citation accuracy as the
+  final one, while finding far fewer relevant sections (context recall 0.762 vs 0.905, MRR 0.529
+  vs 0.846). An answer can be perfectly faithful to weak context; it just says less. That is why
+  only retrieval metrics chose the retrieval setup.
+- **Refusal works from the prompt alone.** The model refused all 8 unanswerable test questions and
+  none of the 42 answerable ones; no retrieval threshold was needed (the LLM reranker returns an
+  order, not a score, so a threshold could not be tuned anyway).
+
+## How it is evaluated
+
+**Retrieval** is scored against each question's *seed sections* (the sections its reference
+answer was written from), with no LLM: a chunk *covers* a seed when their overlap is at least 30%
+of the chunk or of the seed.
+
+| Metric | Meaning |
+|---|---|
+| Context recall | share of seed sections covered by the 4,000-token context the model gets (**decides** retrieval choices) |
+| Recall@5 / @10 | the same for the top 5 / 10 ranked chunks |
+| MRR | 1 / rank of the first chunk covering a seed (top 10) |
+| MAP@10 | each seed counted once, at the rank of its first covering chunk |
+| Context precision, P@5 / @10 | share of chunks a yes/no relevance judge (gpt-6-luna) calls relevant |
+
+**Answers** (end-to-end runs only): Ragas 0.4.4 faithfulness and answer relevancy (embeddings: the
+same local bge model), Ragas context precision/recall against the reference answer (reported
+only), our **citation accuracy** (each `(claim, cited source)` pair judged supported or not), and
+**refusal accuracy** from the `answerable` flag, with missed and false refusals counted apart.
+
+**Why our own metrics decide retrieval, not Ragas.** Ragas context metrics compare chunks with the
+reference answer's wording, so a narrow reference answer lowers them even when retrieval was fine,
+and they re-run LLM calls on every run. Seed-based metrics need no LLM, can't drift between
+library releases and treat the four chunkers fairly (a seed counts once however many pieces it is
+cut into). Ragas is used for what only an LLM can grade: the written answers.
+
+**Known weaknesses, stated plainly.**
+- **The judge grades its own model.** The relevance judge, citation judge, Ragas, the reranker and
+  the generator are all gpt-6-luna, a self-grading bias. Judge-based numbers (context precision,
+  P@k, citation accuracy, faithfulness) may flatter the LLM reranker; recall, MRR and MAP come
+  from the seeds and do not. A hand check of 30 relevance labels found the judge lenient: 3 of 15
+  "relevant" labels wrong (20%, 95% interval about 4–48%), 0 of 15 "not relevant" labels wrong
+  (`results/dev_v2/judge-spot-check.md`).
+- **Test seeds are narrow** (1–2 per question), so finding a *different* section that also
+  answers counts as a miss. The dev set was widened to every answering section (`dev_v3`, 48 seeds
+  for 12 questions); the test set was not, so test context recall is a lower bound. Two of the
+  five worst test questions below are this case.
+- **Citation accuracy is strict:** a long sentence cited to two sources, each supporting half of
+  it, is often marked unsupported for both.
+- **Small sets:** 42 answerable test questions and 12 dev ones; differences under ~5 points are noise.
+
+### The five lowest-scoring test questions (final system)
+
+| Question | What happened |
+|---|---|
+| q041 "user not found" vs "wrong password" (lay terms) | Context recall 0, yet the answer is right: it cites `Authentication › Authentication Responses`, which says the same as the seed `Authentication and Error Messages`. A narrow-seed miss. |
+| q038 script in the comment box (lay terms) | Context recall 0, answer right: retrieval found the XSS sheet's *Output Encoding* and *Rules Summary*; the seed is the sheet's *Introduction*. A narrow-seed miss. |
+| q029 reduce damage from stolen session cookies (cross-sheet) | Found the Cookie Theft Mitigation seed, missed `Session Management › Renew the Session ID after any privilege change`; the context filled up with other cookie-theft and session sections. |
+| q024 AI assistant summarizing pasted links (scenario) | Found indirect prompt injection, missed the *Remote Content Sanitization* section, so the answer names the risk but gives little defence. |
+| q028 secrets in CI/CD and GitHub Actions (cross-sheet) | Found the CI/CD secrets section, missed `GitHub Actions › Minimize GITHUB_TOKEN permissions`; the context filled up with Workload Identity and other CI/CD sections instead. |
+
+The pattern: everyday-wording questions fail on the narrow seeds rather than in the answers, and
+cross-sheet questions lose their second sheet when the 4,000-token context fills up with the first.
+
+## Project layout
+
+```
+securebot/
+  ingest/     parser, slug rule (byte-for-byte with the site's anchors), manifest
+  chunking/   fixed, overlap, structure, hierarchical (never split a code block)
+  index/      BM25, bge embeddings, Postgres access
+  retrieve/   bm25 + dense + RRF pipeline, rerankers, filters, context assembly
+  transform/  rewrite, expand, HyDE (cached)
+  generate/   prompt, citation mapping, code check, refusal, streaming
+  api/        FastAPI app + static page
+  eval/       relevance judge, seed metrics, Ragas wrapper, citation judge, bootstrap, runner, report
+configs/      one overlay per experiment (s0 … s7)
+data/         frozen eval sets (test.jsonl, dev_v3.jsonl, …)
+results/      every run as JSON, per-milestone summaries, report.md
+```
+
+Tests: `uv run pytest -m "not slow"` (about 230 tests; unit tests never call an LLM).
+Milestone write-ups: `results/m2-summary.md` … `results/m7-summary.md`.

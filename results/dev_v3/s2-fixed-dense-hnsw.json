@@ -2984,10 +2984,10 @@
   },
   "rescored_at": "2026-12-20T18:02:20.194801+00:00",
   "langfuse": {
-    "run_name": "s2-fixed-dense-hnsw (scored 2026-12-20 09:44 UTC)",
-    "scored_at": "2026-12-20T09:44:22.021458+00:00",
-    "experiment_id": "9b461800f8e4a2d1",
-    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=9b461800f8e4a2d1"
+    "run_name": "s2-fixed-dense-hnsw (scored 2026-12-20 18:02 UTC)",
+    "scored_at": "2026-12-20T18:02:20.194801+00:00",
+    "experiment_id": "a4ff254706d174dd",
+    "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=a4ff254706d174dd"
   },
   "note": "same questions as dev_v2: retrieval and labels reused, scored against dev_v3's wider seed lists"
 }
