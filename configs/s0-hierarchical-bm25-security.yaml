@@ -1,0 +1,7 @@
+# Step 0 follow-up (2026-12-24, dev_v3): the security tokenizer on hierarchical chunking; its plain twin is s1-hierarchical-bm25.
+run: {step: 0, mode: retrieval}
+chunking: hierarchical
+retriever: bm25
+rerank: {enabled: false}
+bm25: {tokenizer: security}
+query_transform: none

@@ -1,0 +1,7 @@
+# Step 0 follow-up (2026-12-24, dev_v3): the security tokenizer on fixed chunking; its plain twin is s1-fixed-bm25.
+run: {step: 0, mode: retrieval}
+chunking: fixed
+retriever: bm25
+rerank: {enabled: false}
+bm25: {tokenizer: security}
+query_transform: none
