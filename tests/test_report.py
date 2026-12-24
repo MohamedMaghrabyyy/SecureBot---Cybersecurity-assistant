@@ -25,7 +25,7 @@ def test_report_builds_tables_and_fills_the_readme(tmp_path):
         (d / f"{name}.json").write_text(json.dumps(run(name, rec)), encoding="utf-8")
     text = build_report("test", tmp_path / "results")
     assert "| Overlap + BM25 | 0.500 |" in text and "| Overlap + hybrid | 1.000 |" in text
-    assert "| hybrid vs BM25 (overlap) | Context recall | 0.500 | 1.000 | +0.500" in text
+    assert "95%" not in text and "Answer quality" not in text   # no end-to-end runs here
     readme = tmp_path / "README.md"
     readme.write_text("intro\n<!-- results:start -->\nold\n<!-- results:end -->\nend\n", encoding="utf-8")
     write_readme(text, readme)

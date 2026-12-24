@@ -259,8 +259,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.7833364779025596,
-        "ragas_context_precision": 0.999999999975,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 0.6666666666666666,
         "citation_pairs": 3,
         "citation_verdicts": [
@@ -456,8 +454,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.7179256858828714,
-        "ragas_context_precision": 0.8813455988367852,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 0.75,
         "citation_pairs": 4,
         "citation_verdicts": [
@@ -665,8 +661,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 0.8571428571428571,
         "answer_relevancy": 0.6830118786473038,
-        "ragas_context_precision": 0.6980519480344968,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 0.8,
         "citation_pairs": 5,
         "citation_verdicts": [
@@ -865,8 +859,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.9800820541702614,
-        "ragas_context_precision": 0.999999999975,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 1.0,
         "citation_pairs": 2,
         "citation_verdicts": [
@@ -1060,8 +1052,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.9107535742954029,
-        "ragas_context_precision": 0.9415178571310882,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 1.0,
         "citation_pairs": 3,
         "citation_verdicts": [
@@ -1273,8 +1263,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.7249507833762765,
-        "ragas_context_precision": 0.9909090908991818,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 0.6,
         "citation_pairs": 5,
         "citation_verdicts": [
@@ -1468,8 +1456,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 0.6666666666666666,
         "answer_relevancy": 0.7644652428157177,
-        "ragas_context_precision": 0.999999999975,
-        "ragas_context_recall": 0.6,
         "citation_accuracy": 1.0,
         "citation_pairs": 1,
         "citation_verdicts": [
@@ -1656,8 +1642,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.9261249011769057,
-        "ragas_context_precision": 0.9060405643638305,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 0.8,
         "citation_pairs": 5,
         "citation_verdicts": [
@@ -1866,8 +1850,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.7641357597982136,
-        "ragas_context_precision": 0.8782627865863614,
-        "ragas_context_recall": 0.6666666666666666,
         "citation_accuracy": 0.875,
         "citation_pairs": 8,
         "citation_verdicts": [
@@ -2058,8 +2040,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 0.6666666666666666,
         "answer_relevancy": 0.8787004034525802,
-        "ragas_context_precision": 0.99999999995,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 1.0,
         "citation_pairs": 1,
         "citation_verdicts": [
@@ -2247,8 +2227,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.6742830653965454,
-        "ragas_context_precision": 0.9999999999923077,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 1.0,
         "citation_pairs": 2,
         "citation_verdicts": [
@@ -2469,8 +2447,6 @@
         "refusal_correct": 1.0,
         "faithfulness": 1.0,
         "answer_relevancy": 0.6816056794712267,
-        "ragas_context_precision": 0.7309598734525639,
-        "ragas_context_recall": 1.0,
         "citation_accuracy": 1.0,
         "citation_pairs": 5,
         "citation_verdicts": [
@@ -3023,11 +2999,7 @@
       "answer_relevancy": 0.7907812921988221,
       "answer_relevancy_n": 12,
       "citation_accuracy": 0.8743055555555556,
-      "citation_accuracy_n": 12,
-      "ragas_context_precision": 0.9189239765976346,
-      "ragas_context_precision_n": 12,
-      "ragas_context_recall": 0.9388888888888888,
-      "ragas_context_recall_n": 12
+      "citation_accuracy_n": 12
     }
   },
   "langfuse": {
@@ -3035,5 +3007,6 @@
     "scored_at": "2026-12-20T22:22:21.978139+00:00",
     "experiment_id": "bd62c071724b8a72",
     "url": "https://us.cloud.langfuse.com/project/cmxth8wvs01s1ad0eql7jrz2a/experiments/results?baseline=bd62c071724b8a72"
-  }
+  },
+  "rescored_at": "2026-12-23T23:57:39.422474+00:00"
 }

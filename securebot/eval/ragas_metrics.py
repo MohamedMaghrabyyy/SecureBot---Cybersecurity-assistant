@@ -1,13 +1,12 @@
 """The one module that touches Ragas (design.md §9.2; ragas==0.4.4, whose metric classes and
 names change between releases).
 
-Four metrics, all judged by `models.judge` (gpt-6-luna; Ragas maps GPT-5+ models to
+Two metrics, both judged by `models.judge` (gpt-6-luna; Ragas maps GPT-5+ models to
 temperature 1.0, the model's default, and max_completion_tokens):
 - faithfulness: share of the answer's statements supported by the context (answered rows);
 - answer_relevancy: how well questions generated from the answer match the question
-  (answered rows; embeddings are our local bge model, as for retrieval);
-- ragas_context_precision / ragas_context_recall: the context against the reference answer
-  (answerable rows; reported only, never deciding).
+  (answered rows; embeddings are our local bge model, as for retrieval).
+Context precision and recall come from the seed sections (eval/ranking_metrics.py), not Ragas.
 Citation markers are removed from the answer first. Judge replies are cached on disk
 (`.cache/ragas/`), so reruns are repeatable and free.
 """
@@ -51,13 +50,12 @@ class BgeEmbeddings:
 
 
 def make_metrics(cfg: dict, embedder: Any, cache_dir: Path = CACHE_DIR) -> dict:
-    """The four Ragas metric objects, wired to the judge model, the cache and bge."""
+    """The two Ragas metric objects, wired to the judge model, the cache and bge."""
     from openai import AsyncOpenAI
     from ragas.cache import DiskCacheBackend
     from ragas.embeddings import BaseRagasEmbedding
     from ragas.llms import llm_factory
-    from ragas.metrics.collections import (AnswerRelevancy, ContextPrecision, ContextRecall,
-                                           Faithfulness)
+    from ragas.metrics.collections import AnswerRelevancy, Faithfulness
 
     class _Emb(BgeEmbeddings, BaseRagasEmbedding):
         pass
@@ -66,9 +64,7 @@ def make_metrics(cfg: dict, embedder: Any, cache_dir: Path = CACHE_DIR) -> dict:
                       cache=DiskCacheBackend(str(cache_dir)),
                       max_tokens=cfg["eval"]["ragas_max_tokens"])
     return {"faithfulness": Faithfulness(llm=llm),
-            "answer_relevancy": AnswerRelevancy(llm=llm, embeddings=_Emb(embedder)),
-            "ragas_context_precision": ContextPrecision(llm=llm),
-            "ragas_context_recall": ContextRecall(llm=llm)}
+            "answer_relevancy": AnswerRelevancy(llm=llm, embeddings=_Emb(embedder))}
 
 
 class RagasScorer:
@@ -78,18 +74,13 @@ class RagasScorer:
         self.workers = workers
 
     async def _one(self, row: dict, sem: asyncio.Semaphore) -> dict:
-        """row: question, answer (None when refused), contexts, reference (None when unanswerable)."""
+        """row: question, answer (None when refused), contexts."""
         q, ctx = row["question"], row["contexts"]
         jobs = {}
         if row.get("answer") and ctx:
             ans = strip_markers(row["answer"])
             jobs["faithfulness"] = dict(user_input=q, response=ans, retrieved_contexts=ctx)
             jobs["answer_relevancy"] = dict(user_input=q, response=ans)
-        if row.get("reference") and ctx:
-            jobs["ragas_context_precision"] = dict(user_input=q, reference=row["reference"],
-                                                   retrieved_contexts=ctx)
-            jobs["ragas_context_recall"] = dict(user_input=q, retrieved_contexts=ctx,
-                                                reference=row["reference"])
 
         async def run(name, kwargs):
             async with sem:

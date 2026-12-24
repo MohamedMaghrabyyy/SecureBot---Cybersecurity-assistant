@@ -20,10 +20,8 @@ from securebot.eval.datasets import dataset_name
 
 ITEM_SCORES = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
                "precision@10", "rr", "ap@10")
-GEN_ITEM_SCORES = ("refusal_correct", "faithfulness", "answer_relevancy", "citation_accuracy",
-                   "ragas_context_precision", "ragas_context_recall")
-GEN_RUN_SCORES = ("refusal_accuracy", "faithfulness", "answer_relevancy", "citation_accuracy",
-                  "ragas_context_precision", "ragas_context_recall")
+GEN_ITEM_SCORES = ("refusal_correct", "faithfulness", "answer_relevancy", "citation_accuracy")
+GEN_RUN_SCORES = ("refusal_accuracy", "faithfulness", "answer_relevancy", "citation_accuracy")
 RUN_SCORES = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
               "precision@10", "mrr", "map@10", "context_tokens_mean")
 TOP_N_SHOWN = 10

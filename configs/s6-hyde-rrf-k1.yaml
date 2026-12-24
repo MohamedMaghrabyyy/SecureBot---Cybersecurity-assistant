@@ -1,0 +1,4 @@
+# RRF k sweep (2026-12-24, dev_v3): the chosen setup (s6-hyde) with rrf_k 1 instead of 60.
+run: {step: 6, mode: retrieval}
+query_transform: hyde
+rrf_k: 1

@@ -25,28 +25,23 @@ class FakeMetric:
 
 
 def fake_metrics():
-    return {"faithfulness": FakeMetric(0.9), "answer_relevancy": FakeMetric(0.8),
-            "ragas_context_precision": FakeMetric(0.7), "ragas_context_recall": FakeMetric(0.6)}
+    return {"faithfulness": FakeMetric(0.9), "answer_relevancy": FakeMetric(0.8)}
 
 
-def test_ragas_wrapper_returns_all_four_metrics_on_two_fixture_rows():
+def test_ragas_wrapper_returns_both_metrics_on_two_fixture_rows():
     m = fake_metrics()
-    rows = [{"question": "q1", "answer": "Use Argon2id [1].", "contexts": ["argon2id"],
-             "reference": "Argon2id."},
-            {"question": "q2", "answer": "Salt it [2][1].", "contexts": ["a", "b"],
-             "reference": "Salt."}]
+    rows = [{"question": "q1", "answer": "Use Argon2id [1].", "contexts": ["argon2id"]},
+            {"question": "q2", "answer": "Salt it [2][1].", "contexts": ["a", "b"]}]
     out = RagasScorer(m).score(rows)
-    assert out == [{"faithfulness": 0.9, "answer_relevancy": 0.8,
-                    "ragas_context_precision": 0.7, "ragas_context_recall": 0.6}] * 2
+    assert out == [{"faithfulness": 0.9, "answer_relevancy": 0.8}] * 2
     assert m["faithfulness"].calls[0]["response"] == "Use Argon2id."   # markers removed
 
 
-def test_ragas_skips_answer_metrics_for_a_refusal_and_context_metrics_without_reference():
+def test_ragas_skips_a_refusal():
     out = RagasScorer(fake_metrics()).score(
-        [{"question": "q", "answer": None, "contexts": ["x"], "reference": "r"},
-         {"question": "q", "answer": "a", "contexts": ["x"], "reference": None}])
-    assert set(out[0]) == {"ragas_context_precision", "ragas_context_recall"}
-    assert set(out[1]) == {"faithfulness", "answer_relevancy"}
+        [{"question": "q", "answer": None, "contexts": ["x"]},
+         {"question": "q", "answer": "a", "contexts": ["x"]}])
+    assert out[0] == {} and set(out[1]) == {"faithfulness", "answer_relevancy"}
 
 
 def test_strip_markers():

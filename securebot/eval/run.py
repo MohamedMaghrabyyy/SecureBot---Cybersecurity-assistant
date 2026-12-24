@@ -38,6 +38,7 @@ RESULTS_DIR = Path("results")
 METRICS = ("context_recall", "context_precision", "recall@5", "recall@10", "precision@5",
            "precision@10", "rr", "ap@10")
 RENAMED = {"rr": "mrr", "ap@10": "map@10"}  # per-question name -> run-level (mean) name
+DROPPED_GEN = ("ragas_context_precision", "ragas_context_recall")  # removed 2026-12-24
 
 class ResultExistsError(RuntimeError):
     pass
@@ -244,6 +245,9 @@ def rescore(path: Path, judge: RelevanceJudge, store: LabelStore, index: ChunkIn
     result = json.loads(Path(path).read_text(encoding="utf-8"))
     if result["judge"] != {"model": judge.model, "prompt_version": judge.prompt_version}:
         raise ValueError(f"{path} was judged with {result['judge']}, not this judge")
+    for r in result["per_question"]:
+        for name in DROPPED_GEN:  # Ragas context metrics, dropped 2026-12-24
+            r.get("generation", {}).pop(name, None)
     if any("seed_sections" not in r for r in result["per_question"]):
         if rows is None:
             from securebot.eval.validate_testset import load_rows

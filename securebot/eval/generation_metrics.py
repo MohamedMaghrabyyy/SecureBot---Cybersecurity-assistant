@@ -1,8 +1,7 @@
 """Answer-quality scores for end-to-end runs (step 7, design.md §9.2).
 
 Per question: refusal_correct (refused == not answerable, all rows); for answered rows Ragas
-faithfulness and answer relevancy and citation accuracy; for answerable rows Ragas context
-precision and recall (reported only). `summarize` gives the run-level numbers, including
+faithfulness and answer relevancy and citation accuracy. `summarize` gives the run-level numbers, including
 missed refusals (unanswerable but answered), false refusals (answerable but refused) and
 which gate refused.
 """
@@ -11,8 +10,7 @@ from collections import Counter
 
 from securebot.eval.ranking_metrics import mean
 
-GEN_METRICS = ("faithfulness", "answer_relevancy", "citation_accuracy",
-               "ragas_context_precision", "ragas_context_recall")
+GEN_METRICS = ("faithfulness", "answer_relevancy", "citation_accuracy")
 
 
 class GenerationScorer:
@@ -28,8 +26,7 @@ class GenerationScorer:
             row = rows[rec["id"]]
             ragas_rows.append({"question": row["question"],
                                "answer": None if rec["refused"] else rec["answer"],
-                               "contexts": contexts[rec["id"]],
-                               "reference": row.get("reference_answer") if row["answerable"] else None})
+                               "contexts": contexts[rec["id"]]})
         ragas_scores = self.ragas.score(ragas_rows)
         for rec, rs in zip(records, ragas_scores):
             gen = {"refusal_correct": float(rec["refused"] == (not rec["answerable"])), **rs}
